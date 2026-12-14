@@ -20,6 +20,8 @@ data class ExerciseEntity(
     val isFavourite: Boolean,
     /** ExerciseType.name, for example "WEIGHT_AND_REPS". */
     val type: String = "WEIGHT_AND_REPS",
+    /** "kg", "lb", or null to use the app's unit. */
+    val weightUnit: String? = null,
 )
 
 /** Dates are stored as ISO yyyy-MM-dd text, the same as FitNotes. Units are "kg" or "lb". */

@@ -26,6 +26,8 @@ data class Exercise(
     val notes: String?,
     val isFavourite: Boolean,
     val type: ExerciseType = ExerciseType.WEIGHT_AND_REPS,
+    /** Unit this exercise is logged in. Null uses the app's weight unit. Backups' weight_unit_id is not read yet. */
+    val weightUnit: WeightUnit? = null,
 )
 
 /** One logged set. Weight is in [unit]; FitNotes stores it as a bare integer per unit. */

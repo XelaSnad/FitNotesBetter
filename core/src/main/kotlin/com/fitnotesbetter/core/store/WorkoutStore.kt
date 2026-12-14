@@ -21,7 +21,10 @@ import java.time.LocalDate
 interface WorkoutStore {
     fun snapshot(): WorkoutLog
     fun addCategory(name: String, colourArgb: Int = 0): Category
-    fun addExercise(name: String, categoryId: Long, notes: String? = null, type: com.fitnotesbetter.core.model.ExerciseType = com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS): Exercise
+    fun addExercise(name: String, categoryId: Long, notes: String? = null, type: com.fitnotesbetter.core.model.ExerciseType = com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS, weightUnit: WeightUnit? = null): Exercise
+
+    /** Sets the unit an exercise is logged in. Null uses the app's weight unit. */
+    fun setExerciseWeightUnit(id: Long, unit: WeightUnit?)
     /** Renames, moves or annotates an exercise. Fails for unknown ids or categories. */
     /** [type] null keeps the exercise's current type. */
     fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType? = null)
@@ -138,9 +141,15 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         return category
     }
 
-    override fun addExercise(name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType): Exercise {
+    override fun setExerciseWeightUnit(id: Long, unit: WeightUnit?) {
+        val index = exercises.indexOfFirst { it.id == id }
+        require(index >= 0) { "Unknown exercise $id" }
+        exercises[index] = exercises[index].copy(weightUnit = unit)
+    }
+
+    override fun addExercise(name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType, weightUnit: WeightUnit?): Exercise {
         require(categories.any { it.id == categoryId }) { "Unknown category $categoryId" }
-        val exercise = Exercise(nextId(exercises.map { it.id }), name.trim(), categoryId, notes, isFavourite = false, type = type)
+        val exercise = Exercise(nextId(exercises.map { it.id }), name.trim(), categoryId, notes, isFavourite = false, type = type, weightUnit = weightUnit)
         exercises += exercise
         return exercise
     }
