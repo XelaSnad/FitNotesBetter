@@ -44,7 +44,12 @@ private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises,
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
  */
 @Composable
-fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
+fun AppRoot(
+    store: WorkoutStore,
+    settingsStore: SettingsStore,
+    settings: com.fitnotesbetter.core.settings.AppSettings,
+    onSettingsChange: (com.fitnotesbetter.core.settings.AppSettings) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var destination by remember { mutableStateOf(Destination.Log) }
@@ -52,7 +57,6 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
     var importStatus by remember { mutableStateOf("Pick a .fitnotes backup to import.") }
     var importSummary by remember { mutableStateOf<Backup?>(null) }
     var chosenExercise by remember { mutableStateOf<Exercise?>(null) }
-    var settings by remember { mutableStateOf(settingsStore.load()) }
     var month by remember { mutableStateOf(java.time.YearMonth.now()) }
     var analysisExerciseId by remember { mutableStateOf<Long?>(null) }
     var historyExerciseId by remember { mutableStateOf<Long?>(null) }
@@ -295,7 +299,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
         Destination.Calculators -> {
             val timer = restTimer
             CalculatorsContent(
-                restSecondsLeft = timer?.remainingSeconds(nowMillis) ?: 90,
+                restSecondsLeft = timer?.remainingSeconds(nowMillis) ?: settings.restSeconds,
                 restRunning = timer?.isRunning(nowMillis) == true,
                 onStartRest = { seconds ->
                     restTimer = com.fitnotesbetter.core.rest.RestTimer(seconds).also { it.start(System.currentTimeMillis()) }
@@ -388,7 +392,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 onImportWorkoutCsv = { csvImportLauncher.launch(arrayOf("text/*")) },
                 onExportMeasurementsCsv = { measurementCsvLauncher.launch("FitNotes_Better_measurements_${LocalDate.now()}.csv") },
                 onChange = { updated ->
-                    settings = updated
+                    onSettingsChange(updated)
                     settingsStore.save(updated)
                 },
                 onBack = { destination = Destination.Log },

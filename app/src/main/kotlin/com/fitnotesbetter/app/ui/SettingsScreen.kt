@@ -55,6 +55,30 @@ fun SettingsContent(
             }
         }
 
+        Text("Theme", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(com.fitnotesbetter.core.settings.AppTheme.SYSTEM to "System",
+                com.fitnotesbetter.core.settings.AppTheme.LIGHT to "Light",
+                com.fitnotesbetter.core.settings.AppTheme.DARK to "Dark").forEach { (theme, label) ->
+                if (theme == settings.theme) {
+                    Button(onClick = {}) { Text(label) }
+                } else {
+                    OutlinedButton(onClick = { onChange(settings.copy(theme = theme)) }) { Text(label) }
+                }
+            }
+        }
+
+        Text("Default rest timer", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(60, 90, 120, 180).forEach { seconds ->
+                if (seconds == settings.restSeconds) {
+                    Button(onClick = {}) { Text("${seconds}s") }
+                } else {
+                    OutlinedButton(onClick = { onChange(settings.copy(restSeconds = seconds)) }) { Text("${seconds}s") }
+                }
+            }
+        }
+
         Text("Data", style = MaterialTheme.typography.titleMedium)
         Button(onClick = onExport) { Text("Export .fitnotes backup") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
