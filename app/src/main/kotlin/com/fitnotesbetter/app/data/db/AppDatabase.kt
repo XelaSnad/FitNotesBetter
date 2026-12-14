@@ -16,11 +16,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
 
     companion object {
-        fun open(context: Context): AppDatabase =
-            // Version 1 was never released, so schema changes before release use a destructive migration.
-            // Replace this with real Migration objects before the first public release.
-            Room.databaseBuilder(context, AppDatabase::class.java, "fitnotes_better.db")
+        @Volatile private var instance: AppDatabase? = null
+
+        /** One shared database for the app and its background backup. */
+        fun open(context: Context): AppDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "fitnotes_better.db")
+                // Schema changes before release use a destructive migration, so local data is rebuilt from a
+                // backup. Replace this with real Migration objects before the first public release.
                 .fallbackToDestructiveMigration()
                 .build()
+                .also { instance = it }
+        }
     }
 }

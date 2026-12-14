@@ -93,6 +93,18 @@ fun AppRoot(
             }
         }
     }
+    var autoBackupFolderName by remember { mutableStateOf(settingsStore.autoBackupFolder()?.let { "chosen folder" }) }
+    val autoBackupFolderLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        context.contentResolver.takePersistableUriPermission(uri, flags)
+        settingsStore.setAutoBackupFolder(uri.toString())
+        com.fitnotesbetter.app.backup.AutoBackupWorker.enable(context)
+        autoBackupFolderName = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, uri)?.name ?: "chosen folder"
+        exportStatus = "Automatic daily backup is on. A backup is being written now."
+    }
     val measurementCsvLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri: Uri? ->
@@ -440,6 +452,14 @@ fun AppRoot(
                 onExportWorkoutCsv = { csvExportLauncher.launch("FitNotes_Better_workouts_${LocalDate.now()}.csv") },
                 onImportWorkoutCsv = { csvImportLauncher.launch(arrayOf("text/*")) },
                 onExportMeasurementsCsv = { measurementCsvLauncher.launch("FitNotes_Better_measurements_${LocalDate.now()}.csv") },
+                autoBackupFolder = autoBackupFolderName,
+                onChooseAutoBackupFolder = { autoBackupFolderLauncher.launch(null) },
+                onTurnOffAutoBackup = {
+                    settingsStore.setAutoBackupFolder(null)
+                    com.fitnotesbetter.app.backup.AutoBackupWorker.disable(context)
+                    autoBackupFolderName = null
+                    exportStatus = "Automatic backup is off."
+                },
                 onChange = { updated ->
                     onSettingsChange(updated)
                     settingsStore.save(updated)

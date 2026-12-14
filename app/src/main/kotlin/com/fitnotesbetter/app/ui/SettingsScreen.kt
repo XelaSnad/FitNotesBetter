@@ -1,6 +1,8 @@
 package com.fitnotesbetter.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,10 +27,17 @@ fun SettingsContent(
     onExportWorkoutCsv: () -> Unit = {},
     onImportWorkoutCsv: () -> Unit = {},
     onExportMeasurementsCsv: () -> Unit = {},
+    /** Name of the folder the automatic backup writes to, or null when it is off. */
+    autoBackupFolder: String? = null,
+    onChooseAutoBackupFolder: () -> Unit = {},
+    onTurnOffAutoBackup: () -> Unit = {},
     exportStatus: String? = null,
     onBack: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
 
         Text("Weight unit", style = MaterialTheme.typography.titleMedium)
@@ -86,6 +95,18 @@ fun SettingsContent(
             OutlinedButton(onClick = onImportWorkoutCsv) { Text("Import workouts CSV") }
         }
         OutlinedButton(onClick = onExportMeasurementsCsv) { Text("Export measurements CSV") }
+
+        Text("Automatic backup", style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (autoBackupFolder == null) "Off. Choose a folder to save a backup there once a day."
+            else "Daily backup to $autoBackupFolder",
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onChooseAutoBackupFolder) { Text(if (autoBackupFolder == null) "Choose folder" else "Change folder") }
+            if (autoBackupFolder != null) {
+                OutlinedButton(onClick = onTurnOffAutoBackup) { Text("Turn off") }
+            }
+        }
         exportStatus?.let { Text(it) }
 
         OutlinedButton(onClick = onBack) { Text("Back to log") }
