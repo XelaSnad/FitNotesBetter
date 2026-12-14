@@ -12,7 +12,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.fitnotesbetter.core.analysis.WorkoutAnalysis
@@ -28,6 +30,7 @@ fun HomeLogContent(
     days: List<Pair<LocalDate, List<LoggedSet>>>,
     exerciseNames: Map<Long, String>,
     onAddSet: () -> Unit,
+    onToggleComplete: (setId: Long, complete: Boolean) -> Unit = { _, _ -> },
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -43,11 +46,19 @@ fun HomeLogContent(
                     Column(Modifier.padding(12.dp)) {
                         Text(date.toString(), style = MaterialTheme.typography.titleMedium)
                         sets.groupBy { it.exerciseId }.forEach { (exerciseId, exSets) ->
-                            Text(
-                                "${exerciseNames[exerciseId] ?: "Unknown exercise"}: " +
-                                    exSets.joinToString(", ") { "${WorkoutAnalysis.formatWeight(it.weight)} ${it.unit.symbol} x ${it.reps}" },
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Text(exerciseNames[exerciseId] ?: "Unknown exercise", style = MaterialTheme.typography.bodyMedium)
+                            exSets.forEach { set ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol} x ${set.reps}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = { onToggleComplete(set.id, !set.isComplete) }) {
+                                        Text(if (set.isComplete) "Done" else "Mark done")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
