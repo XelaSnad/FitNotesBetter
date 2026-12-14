@@ -1,0 +1,31 @@
+package com.fitnotesbetter.app.ui
+
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.fitnotesbetter.core.model.Category
+import com.fitnotesbetter.core.model.Exercise
+import com.fitnotesbetter.core.model.WorkoutLog
+import org.junit.Rule
+import org.junit.Test
+
+/** Synthetic data only. Baselines are recorded with: gradle -PincludeApp :app:recordPaparazziDebug */
+class ExercisesSnapshotTest {
+
+    @get:Rule
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5)
+
+    private val log = WorkoutLog(
+        categories = listOf(Category(1, "Chest", 0, 0), Category(2, "Legs", 0, 1)),
+        exercises = listOf(
+            Exercise(1, "Bench Press", 1, null, true),
+            Exercise(2, "Incline Dumbbell Press", 1, null, false),
+            Exercise(3, "Squat", 2, null, false),
+        ),
+        sets = emptyList(),
+    )
+
+    @Test
+    fun exercisesGroupedByCategory() {
+        paparazzi.snapshot { FitNotesTheme { ExercisesContent(log, onAdd = { _, _ -> }, onBack = {}) } }
+    }
+}
