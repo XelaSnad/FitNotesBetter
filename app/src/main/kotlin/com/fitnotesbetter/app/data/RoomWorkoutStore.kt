@@ -1,9 +1,11 @@
 package com.fitnotesbetter.app.data
 
+import com.fitnotesbetter.app.data.db.BodyWeightEntity
 import com.fitnotesbetter.app.data.db.CategoryEntity
 import com.fitnotesbetter.app.data.db.ExerciseEntity
 import com.fitnotesbetter.app.data.db.SetEntity
 import com.fitnotesbetter.app.data.db.WorkoutDao
+import com.fitnotesbetter.core.model.BodyWeightEntry
 import com.fitnotesbetter.core.model.Category
 import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.LoggedSet
@@ -27,7 +29,25 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
                 WeightUnit.fromSymbol(it.unit) ?: WeightUnit.KG, it.reps, it.isComplete, it.isPersonalRecord,
             )
         },
+        bodyWeights = dao.bodyWeights().map {
+            BodyWeightEntry(it.id, LocalDate.parse(it.date), it.weight, it.bodyFatPercent, it.comment)
+        },
     )
+
+    override fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?) {
+        require(dao.categories().any { it.id == categoryId }) { "Unknown category $categoryId" }
+        require(dao.exercises().any { it.id == id }) { "Unknown exercise $id" }
+        dao.updateExercise(id, name.trim(), categoryId, notes)
+    }
+
+    override fun deleteExercise(id: Long) = dao.deleteExerciseWithSets(id)
+
+    override fun addBodyWeight(date: LocalDate, weight: Double, bodyFatPercent: Double, comment: String?): BodyWeightEntry {
+        require(weight > 0 && bodyFatPercent in 0.0..100.0) { "Weight must be above 0 and body fat 0 to 100" }
+        val entry = BodyWeightEntry(nextId(dao.bodyWeights().map { it.id }), date, weight, bodyFatPercent, comment)
+        dao.insertBodyWeight(BodyWeightEntity(entry.id, date.toString(), weight, bodyFatPercent, comment))
+        return entry
+    }
 
     override fun addCategory(name: String, colourArgb: Int): Category {
         val category = Category(nextId(dao.categories().map { it.id }), name.trim(), colourArgb, dao.categories().size)
@@ -57,6 +77,7 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
             log.sets.map {
                 SetEntity(it.id, it.exerciseId, it.date.toString(), it.weight, it.unit.symbol, it.reps, it.isComplete, it.isPersonalRecord)
             },
+            log.bodyWeights.map { BodyWeightEntity(it.id, it.date.toString(), it.weight, it.bodyFatPercent, it.comment) },
         )
     }
 

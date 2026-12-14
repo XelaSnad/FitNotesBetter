@@ -41,3 +41,42 @@ class InMemoryWorkoutStoreTest {
         assertEquals(1L, c.id)
     }
 }
+
+class InMemoryWorkoutStoreEditTest {
+
+    @Test
+    fun updateRenamesAndMovesAnExercise() {
+        val store = InMemoryWorkoutStore()
+        val chest = store.addCategory("Chest")
+        val legs = store.addCategory("Legs")
+        val ex = store.addExercise("Bench", chest.id)
+        store.updateExercise(ex.id, "  Flat Bench ", legs.id, "Pause")
+        val updated = store.snapshot().exercises.single()
+        assertEquals("Flat Bench", updated.name)
+        assertEquals(legs.id, updated.categoryId)
+        assertEquals("Pause", updated.notes)
+    }
+
+    @Test
+    fun deleteRemovesExerciseAndItsSetsOnly() {
+        val store = InMemoryWorkoutStore()
+        val c = store.addCategory("Chest")
+        val a = store.addExercise("Bench", c.id)
+        val b = store.addExercise("Fly", c.id)
+        store.addSet(a.id, LocalDate.of(2026, 8, 1), 80.0, WeightUnit.KG, 8)
+        store.addSet(b.id, LocalDate.of(2026, 8, 1), 20.0, WeightUnit.KG, 12)
+        store.deleteExercise(a.id)
+        val snap = store.snapshot()
+        assertEquals(listOf(b.id), snap.exercises.map { it.id })
+        assertEquals(listOf(b.id), snap.sets.map { it.exerciseId })
+    }
+
+    @Test
+    fun bodyWeightIsStoredAndValidated() {
+        val store = InMemoryWorkoutStore()
+        store.addBodyWeight(LocalDate.of(2026, 8, 6), 81.4, 0.0, null)
+        assertEquals(81.4, store.snapshot().bodyWeights.single().weight)
+        assertFailsWith<IllegalArgumentException> { store.addBodyWeight(LocalDate.of(2026, 8, 7), 0.0, 10.0, null) }
+        assertFailsWith<IllegalArgumentException> { store.addBodyWeight(LocalDate.of(2026, 8, 7), 80.0, 101.0, null) }
+    }
+}
