@@ -23,6 +23,9 @@ interface WorkoutDao {
     @Query("UPDATE exercises SET name = :name, categoryId = :categoryId, notes = :notes WHERE id = :id")
     fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?)
 
+    @Query("UPDATE exercises SET notes = :notes, isFavourite = :isFavourite WHERE id = :id")
+    fun updateExerciseDetails(id: Long, notes: String?, isFavourite: Boolean)
+
     @Query("DELETE FROM sets WHERE exerciseId = :exerciseId")
     fun deleteSetsForExercise(exerciseId: Long)
 

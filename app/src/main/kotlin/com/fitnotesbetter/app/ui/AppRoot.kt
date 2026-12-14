@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -54,6 +54,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
     var settings by remember { mutableStateOf(settingsStore.load()) }
     var month by remember { mutableStateOf(java.time.YearMonth.now()) }
     var analysisExerciseId by remember { mutableStateOf<Long?>(null) }
+    var historyExerciseId by remember { mutableStateOf<Long?>(null) }
 
     suspend fun reload() {
         log = withContext(Dispatchers.IO) { store.snapshot() }
@@ -128,6 +129,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                         reload()
                     }
                 },
+                onHistory = { id -> historyExerciseId = id; destination = Destination.History },
                 onBack = { destination = Destination.Log },
             )
         }
@@ -141,6 +143,25 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 onNext = { month = month.plusMonths(1) },
                 onBack = { destination = Destination.Log },
             )
+        }
+
+        Destination.History -> {
+            val exercise = log.exercises.firstOrNull { it.id == historyExerciseId }
+            if (exercise == null) {
+                destination = Destination.Exercises
+            } else {
+                ExerciseHistoryContent(
+                    log = log,
+                    exercise = exercise,
+                    onSaveDetails = { notes, favourite ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.setExerciseDetails(exercise.id, notes, favourite) }
+                            reload()
+                        }
+                    },
+                    onBack = { destination = Destination.Exercises },
+                )
+            }
         }
 
         Destination.Analysis -> {
