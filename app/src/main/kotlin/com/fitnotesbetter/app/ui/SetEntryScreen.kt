@@ -32,6 +32,8 @@ fun SetEntryContent(
     initialWeight: String = "",
     initialReps: String = "",
     unit: WeightUnit,
+    /** The last set for this exercise as (weight, reps) text in [unit]. Shows a copy button when not null. */
+    previousSet: Pair<String, String>? = null,
     onSave: (ValidSet) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -57,6 +59,11 @@ fun SetEntryContent(
             supportingText = { errors?.reps?.let { Text(it) } },
             singleLine = true,
         )
+        previousSet?.let { (w, r) ->
+            OutlinedButton(onClick = { weightText = w; repsText = r; errors = null }) {
+                Text("Copy previous set ($w x $r)")
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 val (valid, newErrors) = SetInput.validate(weightText, repsText)

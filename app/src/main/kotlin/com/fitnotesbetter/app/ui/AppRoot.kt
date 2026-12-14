@@ -414,6 +414,12 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     exerciseName = exercise.name,
                     unit = settings.weightUnit,
                     initialWeight = suggestedWeight?.let { com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(it) } ?: "",
+                    previousSet = log.sets.filter { it.exerciseId == exercise.id }
+                        .maxWithOrNull(compareBy<com.fitnotesbetter.core.model.LoggedSet> { it.date }.thenBy { it.id })
+                        ?.let { last ->
+                            val w = com.fitnotesbetter.core.equipment.Equipment.convert(last.weight, last.unit, settings.weightUnit)
+                            com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(w) to last.reps.toString()
+                        },
                     onSave = { valid ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
