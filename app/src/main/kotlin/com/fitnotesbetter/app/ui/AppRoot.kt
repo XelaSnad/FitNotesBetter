@@ -30,19 +30,20 @@ import com.fitnotesbetter.core.model.WeightUnit
 import com.fitnotesbetter.core.model.WorkoutLog
 import com.fitnotesbetter.core.model.toWorkoutLog
 import com.fitnotesbetter.core.store.WorkoutStore
+import com.fitnotesbetter.app.settings.SettingsStore
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
  */
 @Composable
-fun AppRoot(store: WorkoutStore) {
+fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var destination by remember { mutableStateOf(Destination.Log) }
@@ -50,6 +51,8 @@ fun AppRoot(store: WorkoutStore) {
     var importStatus by remember { mutableStateOf("Pick a .fitnotes backup to import.") }
     var importSummary by remember { mutableStateOf<Backup?>(null) }
     var chosenExercise by remember { mutableStateOf<Exercise?>(null) }
+    var settings by remember { mutableStateOf(settingsStore.load()) }
+    var month by remember { mutableStateOf(java.time.YearMonth.now()) }
 
     suspend fun reload() {
         log = withContext(Dispatchers.IO) { store.snapshot() }
@@ -94,6 +97,8 @@ fun AppRoot(store: WorkoutStore) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { destination = Destination.Exercises }) { Text("Exercises") }
                     OutlinedButton(onClick = { destination = Destination.BodyWeight }) { Text("Body") }
+                    OutlinedButton(onClick = { destination = Destination.Calendar }) { Text("Calendar") }
+                    OutlinedButton(onClick = { destination = Destination.Settings }) { Text("Settings") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -119,6 +124,28 @@ fun AppRoot(store: WorkoutStore) {
                         withContext(Dispatchers.IO) { store.deleteExercise(id) }
                         reload()
                     }
+                },
+                onBack = { destination = Destination.Log },
+            )
+        }
+
+        Destination.Calendar -> {
+            CalendarContent(
+                month = month,
+                workoutDates = log.sets.map { it.date }.toSet(),
+                firstDayOfWeek = settings.firstDayOfWeek,
+                onPrevious = { month = month.minusMonths(1) },
+                onNext = { month = month.plusMonths(1) },
+                onBack = { destination = Destination.Log },
+            )
+        }
+
+        Destination.Settings -> {
+            SettingsContent(
+                settings = settings,
+                onChange = { updated ->
+                    settings = updated
+                    settingsStore.save(updated)
                 },
                 onBack = { destination = Destination.Log },
             )
@@ -152,11 +179,11 @@ fun AppRoot(store: WorkoutStore) {
             } else {
                 SetEntryContent(
                     exerciseName = exercise.name,
-                    unit = WeightUnit.KG,
+                    unit = settings.weightUnit,
                     onSave = { valid ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                store.addSet(exercise.id, LocalDate.now(), valid.weight, WeightUnit.KG, valid.reps)
+                                store.addSet(exercise.id, LocalDate.now(), valid.weight, settings.weightUnit, valid.reps)
                             }
                             reload()
                             destination = Destination.Log

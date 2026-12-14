@@ -1,0 +1,51 @@
+package com.fitnotesbetter.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.fitnotesbetter.core.model.WeightUnit
+import com.fitnotesbetter.core.settings.AppSettings
+import java.time.DayOfWeek
+
+/** Settings screen: weight unit and first day of the week. Stateless; changes go through [onChange]. */
+@Composable
+fun SettingsContent(settings: AppSettings, onChange: (AppSettings) -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+
+        Text("Weight unit", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WeightUnit.entries.forEach { unit ->
+                val label = unit.symbol
+                if (unit == settings.weightUnit) {
+                    Button(onClick = {}) { Text(label) }
+                } else {
+                    OutlinedButton(onClick = { onChange(settings.copy(weightUnit = unit)) }) { Text(label) }
+                }
+            }
+        }
+
+        Text("First day of the week", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY).forEach { day ->
+                val label = if (day == DayOfWeek.MONDAY) "Monday" else "Sunday"
+                if (day == settings.firstDayOfWeek) {
+                    Button(onClick = {}) { Text(label) }
+                } else {
+                    OutlinedButton(onClick = { onChange(settings.copy(firstDayOfWeek = day)) }) { Text(label) }
+                }
+            }
+        }
+
+        OutlinedButton(onClick = onBack) { Text("Back to log") }
+    }
+}

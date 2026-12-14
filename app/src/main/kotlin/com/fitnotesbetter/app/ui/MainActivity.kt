@@ -10,8 +10,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store = RoomWorkoutStore(AppDatabase.open(applicationContext).workoutDao())
+        val settingsStore = com.fitnotesbetter.app.settings.SettingsStore(applicationContext)
         setContent {
-            FitNotesTheme { AppRoot(store) }
+            FitNotesTheme { AppRoot(store, settingsStore) }
         }
     }
 }
