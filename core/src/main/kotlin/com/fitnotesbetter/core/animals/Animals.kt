@@ -1,52 +1,53 @@
 package com.fitnotesbetter.core.animals
 
 /**
- * Animals used to express a workout's total volume, sorted from light to heavy. There are 100 in total.
+ * Animals used to express a workout's total volume. There are 100 in total.
  *
- * The first [EVERFIT_PARITY_COUNT] entries match the animal list and weights in the Everfit 4.1.0
- * APK (its weight achievement table, kg). They are kept for parity. Everything else is original:
- * typical adult averages in kg from species references, rounded and approximate.
- * Names and weights are facts, so no artwork, strings or assets are copied.
+ * The first [EVERFIT_PARITY_COUNT] entries are the animals listed in the Everfit 4.1.0 APK, in the
+ * same order. Their weights are not Everfit's: the project owner chose realistic averages instead
+ * (Everfit's table has, for example, a 200 kg sheep and an 8800 kg elephant). Every weight is a
+ * typical adult average in kg from species references, rounded and approximate. King Kong is
+ * fictional and keeps Everfit's 20000 kg. No artwork or strings are copied.
  */
 object Animals {
     val all: List<Animal> = listOf(
         // Parity with Everfit (36)
-        Animal("Chameleon", 0.5),
-        Animal("Flamingo", 8.8),
-        Animal("Raccoon", 14.0),
-        Animal("Corgi", 24.0),
-        Animal("Fox", 31.0),
-        Animal("Monkey", 42.0),
-        Animal("Siberian husky", 44.0),
-        Animal("Penguin", 51.0),
-        Animal("Golden retriever", 65.0),
-        Animal("Alpaca", 150.0),
-        Animal("Panda", 185.0),
-        Animal("Rhino", 3080.0),
-        Animal("Lion", 420.0),
-        Animal("Crocodile", 990.0),
-        Animal("Northern giraffe", 1800.0),
-        Animal("Narwhal", 2100.0),
-        Animal("Walrus", 2200.0),
-        Animal("Elephant", 8800.0),
+        Animal("Chameleon", 0.15),
+        Animal("Flamingo", 3.0),
+        Animal("Raccoon", 7.0),
+        Animal("Corgi", 12.0),
+        Animal("Fox", 6.5),
+        Animal("Monkey", 6.0),
+        Animal("Siberian husky", 23.0),
+        Animal("Penguin", 30.0),
+        Animal("Golden retriever", 32.0),
+        Animal("Alpaca", 60.0),
+        Animal("Panda", 110.0),
+        Animal("Rhino", 2000.0),
+        Animal("Lion", 160.0),
+        Animal("Crocodile", 400.0),
+        Animal("Northern giraffe", 1000.0),
+        Animal("Narwhal", 1000.0),
+        Animal("Walrus", 900.0),
+        Animal("Elephant", 4500.0),
         Animal("King Kong", 20000.0),
-        Animal("Humpback whale", 66000.0),
-        Animal("Killer whale", 80000.0),
-        Animal("Blue whale", 110000.0),
-        Animal("Toucan", 1.7),
-        Animal("Llama", 364.0),
-        Animal("Kangaroo", 200.0),
-        Animal("Wolf", 108.0),
-        Animal("Rooster", 7.0),
-        Animal("Umbrella cockatoo", 1.5),
-        Animal("Albatross", 20.0),
-        Animal("Ostrich", 270.0),
-        Animal("Cow", 1400.0),
-        Animal("Sheep", 200.0),
-        Animal("Camel", 1100.0),
-        Animal("Goat", 150.0),
-        Animal("Horse", 1540.0),
-        Animal("Squirrel", 1.5),
+        Animal("Humpback whale", 30000.0),
+        Animal("Killer whale", 4500.0),
+        Animal("Blue whale", 120000.0),
+        Animal("Toucan", 0.6),
+        Animal("Llama", 150.0),
+        Animal("Kangaroo", 55.0),
+        Animal("Wolf", 40.0),
+        Animal("Rooster", 3.0),
+        Animal("Umbrella cockatoo", 0.65),
+        Animal("Albatross", 8.0),
+        Animal("Ostrich", 100.0),
+        Animal("Cow", 600.0),
+        Animal("Sheep", 80.0),
+        Animal("Camel", 500.0),
+        Animal("Goat", 55.0),
+        Animal("Horse", 500.0),
+        Animal("Squirrel", 0.5),
         // Original additions (64)
         Animal("Hummingbird", 0.004),
         Animal("Mouse", 0.025),
