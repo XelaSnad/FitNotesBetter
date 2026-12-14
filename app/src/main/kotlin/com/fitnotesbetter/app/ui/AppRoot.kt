@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -93,6 +93,7 @@ fun AppRoot(store: WorkoutStore) {
                 HomeLogContent(days = days, exerciseNames = names, onAddSet = { destination = Destination.PickExercise })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { destination = Destination.Exercises }) { Text("Exercises") }
+                    OutlinedButton(onClick = { destination = Destination.BodyWeight }) { Text("Body") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -104,6 +105,31 @@ fun AppRoot(store: WorkoutStore) {
                 onAdd = { name, categoryId ->
                     scope.launch {
                         withContext(Dispatchers.IO) { store.addExercise(name, categoryId) }
+                        reload()
+                    }
+                },
+                onUpdate = { id, name, categoryId ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.updateExercise(id, name, categoryId, notes = null) }
+                        reload()
+                    }
+                },
+                onDelete = { id ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.deleteExercise(id) }
+                        reload()
+                    }
+                },
+                onBack = { destination = Destination.Log },
+            )
+        }
+
+        Destination.BodyWeight -> {
+            BodyWeightContent(
+                entries = log.bodyWeights,
+                onAdd = { weight, fat ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addBodyWeight(LocalDate.now(), weight, fat, null) }
                         reload()
                     }
                 },

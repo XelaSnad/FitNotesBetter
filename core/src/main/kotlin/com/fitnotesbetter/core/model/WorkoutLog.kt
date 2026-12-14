@@ -8,7 +8,8 @@ data class WorkoutLog(
     val categories: List<Category>,
     val exercises: List<Exercise>,
     val sets: List<LoggedSet>,
+    val bodyWeights: List<BodyWeightEntry> = emptyList(),
 )
 
 /** Keeps the workout part of a backup. Body weight and comments are not part of the log. */
-fun Backup.toWorkoutLog(): WorkoutLog = WorkoutLog(categories, exercises, sets)
+fun Backup.toWorkoutLog(): WorkoutLog = WorkoutLog(categories, exercises, sets, bodyWeights)

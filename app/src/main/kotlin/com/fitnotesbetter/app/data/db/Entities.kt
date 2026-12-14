@@ -32,3 +32,12 @@ data class SetEntity(
     val isComplete: Boolean,
     val isPersonalRecord: Boolean,
 )
+
+@Entity(tableName = "body_weights")
+data class BodyWeightEntity(
+    @PrimaryKey val id: Long,
+    val date: String,
+    val weight: Double,
+    val bodyFatPercent: Double,
+    val comment: String?,
+)
