@@ -1,5 +1,6 @@
 package com.fitnotesbetter.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,9 @@ fun CalendarContent(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onBack: () -> Unit,
+    selectedDay: java.time.LocalDate? = null,
+    daySummary: List<String> = emptyList(),
+    onDayClick: (java.time.LocalDate) -> Unit = {},
 ) {
     val cells = CalendarMonth.build(month, workoutDates, firstDayOfWeek)
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -46,17 +50,24 @@ fun CalendarContent(
         }
         cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
-                week.forEach { cell -> DayCell(cell) }
+                week.forEach { cell -> DayCell(cell, onDayClick) }
             }
+        }
+        selectedDay?.let { day ->
+            Text("Workouts on $day", style = MaterialTheme.typography.titleMedium)
+            if (daySummary.isEmpty()) Text("No sets logged.")
+            daySummary.forEach { Text(it) }
         }
         OutlinedButton(onClick = onBack) { Text("Back to log") }
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.DayCell(cell: CalendarCell) {
+private fun androidx.compose.foundation.layout.RowScope.DayCell(cell: CalendarCell, onDayClick: (java.time.LocalDate) -> Unit) {
     Column(
-        Modifier.weight(1f).padding(2.dp),
+        Modifier.weight(1f).padding(2.dp).let { m ->
+            cell.date?.let { d -> m.clickable { onDayClick(d) } } ?: m
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         cell.date?.let {

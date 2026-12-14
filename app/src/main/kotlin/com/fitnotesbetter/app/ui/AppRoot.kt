@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -55,6 +56,16 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
     var month by remember { mutableStateOf(java.time.YearMonth.now()) }
     var analysisExerciseId by remember { mutableStateOf<Long?>(null) }
     var historyExerciseId by remember { mutableStateOf<Long?>(null) }
+    var restTimer by remember { mutableStateOf<com.fitnotesbetter.core.rest.RestTimer?>(null) }
+    var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
+    LaunchedEffect(restTimer) {
+        while (restTimer?.isRunning(System.currentTimeMillis()) == true) {
+            nowMillis = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500)
+        }
+        nowMillis = System.currentTimeMillis()
+    }
 
     suspend fun reload() {
         log = withContext(Dispatchers.IO) { store.snapshot() }
@@ -105,6 +116,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     OutlinedButton(onClick = { destination = Destination.Analysis }) { Text("Analysis") }
                     OutlinedButton(onClick = { destination = Destination.Breakdown }) { Text("Breakdown") }
                     OutlinedButton(onClick = { destination = Destination.Measurements }) { Text("Measure") }
+                    OutlinedButton(onClick = { destination = Destination.Calculators }) { Text("Tools") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -141,6 +153,14 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 month = month,
                 workoutDates = log.sets.map { it.date }.toSet(),
                 firstDayOfWeek = settings.firstDayOfWeek,
+                selectedDay = selectedDay,
+                daySummary = selectedDay?.let { day ->
+                    val names = log.exercises.associate { it.id to it.name }
+                    log.sets.filter { it.date == day }.groupBy { it.exerciseId }.map { (id, sets) ->
+                        "${names[id] ?: "Unknown"}: " + sets.joinToString(", ") { "${WorkoutAnalysis.formatWeight(it.weight)} ${it.unit.symbol} x ${it.reps}" }
+                    }
+                } ?: emptyList(),
+                onDayClick = { selectedDay = it },
                 onPrevious = { month = month.minusMonths(1) },
                 onNext = { month = month.plusMonths(1) },
                 onBack = { destination = Destination.Log },
@@ -164,6 +184,19 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     onBack = { destination = Destination.Exercises },
                 )
             }
+        }
+
+        Destination.Calculators -> {
+            val timer = restTimer
+            CalculatorsContent(
+                restSecondsLeft = timer?.remainingSeconds(nowMillis) ?: 90,
+                restRunning = timer?.isRunning(nowMillis) == true,
+                onStartRest = { seconds ->
+                    restTimer = com.fitnotesbetter.core.rest.RestTimer(seconds).also { it.start(System.currentTimeMillis()) }
+                },
+                onStopRest = { restTimer?.stop(); restTimer = null },
+                onBack = { destination = Destination.Log },
+            )
         }
 
         Destination.Measurements -> {
