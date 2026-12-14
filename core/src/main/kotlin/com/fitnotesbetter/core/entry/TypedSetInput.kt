@@ -30,7 +30,9 @@ object TypedSetInput {
         var distance = 0.0
         var duration = 0
 
-        if (type.usesWeight) {
+        if (type.usesWeight && type.weightOptional && weightText.isBlank()) {
+            // A weighted plank or carry can be logged without any added weight.
+        } else if (type.usesWeight) {
             val (valid, errors) = SetInput.validate(weightText, if (type.usesReps) repsText else "1")
             if (valid == null) {
                 weightError = errors?.weight
