@@ -99,3 +99,17 @@ data class PlateEntity(
     val widthRatio: Double,
     val heightRatio: Double,
 )
+
+@Entity(tableName = "goals")
+data class GoalEntity(
+    @PrimaryKey val id: Long,
+    val exerciseId: Long,
+    val typeId: Long,
+    val weight: Double,
+    val reps: Int,
+    val unit: String,
+    val title: String?,
+    val startDate: String?,
+    val targetDate: String?,
+    val sortOrder: Int,
+)

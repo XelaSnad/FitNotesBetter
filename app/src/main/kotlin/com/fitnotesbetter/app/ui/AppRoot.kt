@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout, Goals }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -137,6 +137,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     OutlinedButton(onClick = { destination = Destination.Breakdown }) { Text("Breakdown") }
                     OutlinedButton(onClick = { destination = Destination.Measurements }) { Text("Measure") }
                     OutlinedButton(onClick = { destination = Destination.Calculators }) { Text("Tools") }
+                    OutlinedButton(onClick = { destination = Destination.Goals }) { Text("Goals") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -237,6 +238,15 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 onBack = { destination = Destination.Log },
                 availablePlates = com.fitnotesbetter.core.equipment.Equipment.enabledPlateWeightsKg(log.plates)
                     .ifEmpty { DefaultPlatesKg },
+            )
+        }
+
+        Destination.Goals -> {
+            GoalsContent(
+                goals = log.goals.sortedBy { it.sortOrder },
+                exerciseNames = log.exercises.associate { it.id to it.name },
+                progress = { com.fitnotesbetter.core.goal.Goals.progress(it, log.sets) },
+                onBack = { destination = Destination.Log },
             )
         }
 

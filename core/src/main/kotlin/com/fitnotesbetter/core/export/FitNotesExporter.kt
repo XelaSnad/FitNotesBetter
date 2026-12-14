@@ -43,6 +43,7 @@ object FitNotesExporter {
         "CREATE TABLE MeasurementRecord (_id INTEGER PRIMARY KEY AUTOINCREMENT, measurement_id INTEGER NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, value REAL NOT NULL, comment TEXT)",
         "CREATE TABLE Barbell (_id INTEGER PRIMARY KEY AUTOINCREMENT, weight REAL NOT NULL, unit INTEGER NOT NULL DEFAULT 0, exercise_id INTEGER NOT NULL DEFAULT 0)",
         "CREATE TABLE Plate (_id INTEGER PRIMARY KEY AUTOINCREMENT, weight REAL NOT NULL, unit INTEGER NOT NULL DEFAULT 0, count INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 0, colour INTEGER NOT NULL DEFAULT 0, width_ratio REAL NOT NULL DEFAULT 1, height_ratio REAL NOT NULL DEFAULT 1)",
+        "CREATE TABLE Goal (_id INTEGER PRIMARY KEY AUTOINCREMENT, type_id INTEGER NOT NULL, exercise_id INTEGER NOT NULL, metric_weight INTEGER NOT NULL, reps INTEGER NOT NULL, unit INTEGER NOT NULL, title TEXT, target_date TEXT, sort_order INTEGER NOT NULL DEFAULT 0, distance INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, start_date TEXT)",
         "CREATE TABLE settings (_id INTEGER PRIMARY KEY AUTOINCREMENT, metric INTEGER NOT NULL DEFAULT 0, first_day_of_week INTEGER NOT NULL DEFAULT 0, selected_navigation_item_id INTEGER NOT NULL DEFAULT 0, weight_increment INTEGER NOT NULL DEFAULT 0)",
     )
 
@@ -123,6 +124,14 @@ object FitNotesExporter {
                 "INSERT INTO Plate(_id, weight, unit, count, enabled, colour, width_ratio, height_ratio) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 listOf(it.id, it.weight, unitCode(it.unit), it.count, if (it.enabled) 1 else 0, it.colourArgb,
                     it.widthRatio, it.heightRatio),
+            )
+        }
+
+        log.goals.forEach {
+            target.execute(
+                "INSERT INTO Goal(_id, type_id, exercise_id, metric_weight, reps, unit, title, target_date, sort_order, start_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                listOf(it.id, it.typeId, it.exerciseId, Math.round(it.weight), it.reps, unitCode(it.unit), it.title,
+                    it.targetDate?.toString(), it.sortOrder, it.startDate?.toString()),
             )
         }
 

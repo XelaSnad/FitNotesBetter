@@ -27,7 +27,7 @@ object FitNotesBackupReader {
     private val importedTables = setOf(
         "Category", "exercise", "training_log", "BodyWeight", "WorkoutComment", "settings",
         "Routine", "RoutineSection", "RoutineSectionExercise", "RoutineSectionExerciseSet",
-        "Measurement", "MeasurementRecord", "MeasurementUnit", "Barbell", "Plate",
+        "Measurement", "MeasurementRecord", "MeasurementUnit", "Barbell", "Plate", "Goal",
     )
 
     /** SQLite and Android bookkeeping tables. They never hold user data. */
@@ -36,7 +36,7 @@ object FitNotesBackupReader {
     /** Every FitNotes table we know of. Used to report what was not imported. */
     private val knownTables = importedTables + setOf(
         "android_metadata", "sqlite_sequence", "Comment", "WorkoutGroup",
-        "WorkoutGroupExercise", "WorkoutTime", "ExerciseGraphFavourite", "Goal", "RepMaxGridFavourite",
+        "WorkoutGroupExercise", "WorkoutTime", "ExerciseGraphFavourite", "RepMaxGridFavourite",
     )
 
     fun read(source: TableSource): Backup {
@@ -134,6 +134,21 @@ object FitNotesBackupReader {
             )
         }
 
+        val goals = source.rows("Goal").map { row ->
+            com.fitnotesbetter.core.goal.Goal(
+                id = row.long("_id"),
+                exerciseId = row.long("exercise_id"),
+                typeId = row.long("type_id", 0L),
+                weight = row.long("metric_weight", 0L).toDouble(),
+                reps = row.long("reps", 0L).toInt(),
+                unit = unitFromCode(row.long("unit", 0L)) ?: weightUnit,
+                title = row.string("title")?.takeIf { it.isNotBlank() },
+                startDate = row.string("start_date")?.takeIf { it.isNotBlank() }?.let { parseDate(it) },
+                targetDate = row.string("target_date")?.takeIf { it.isNotBlank() }?.let { parseDate(it) },
+                sortOrder = row.long("sort_order", 0L).toInt(),
+            )
+        }
+
         val skipped = knownTables
             .filter { it !in importedTables && it !in internalTables }
             .associateWith { source.rows(it).size }
@@ -153,6 +168,7 @@ object FitNotesBackupReader {
             measurementRecords = measurementRecords,
             barbells = barbells,
             plates = plates,
+            goals = goals,
         )
     }
 

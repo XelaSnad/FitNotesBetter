@@ -100,6 +100,26 @@ class FitNotesExporterTest {
     }
 
     @Test
+    fun goalsReadBackThroughTheImporter() {
+        val withGoal = log.copy(goals = listOf(
+            com.fitnotesbetter.core.goal.Goal(1, exerciseId = 1, typeId = 0, weight = 100.0, reps = 5,
+                unit = WeightUnit.KG, title = "Bench 100", startDate = LocalDate.of(2026, 9, 1), targetDate = LocalDate.of(2027, 1, 1), sortOrder = 2),
+        ))
+        val file = Files.createTempFile("fn-goal", ".fitnotes").toFile().apply { delete(); deleteOnExit() }
+        JdbcTarget(file).use { FitNotesExporter.export(withGoal, WeightUnit.KG, it) }
+
+        val back = SqliteFileSource.open(file).use { FitNotesBackupReader.read(it) }
+        val goal = back.goals.single()
+        assertEquals(100.0, goal.weight)
+        assertEquals(5, goal.reps)
+        assertEquals(WeightUnit.KG, goal.unit)
+        assertEquals("Bench 100", goal.title)
+        assertEquals(LocalDate.of(2026, 9, 1), goal.startDate)
+        assertEquals(LocalDate.of(2027, 1, 1), goal.targetDate)
+        assertEquals(2, goal.sortOrder)
+    }
+
+    @Test
     fun countsFractionalWeightsThatAreRounded() {
         val file = Files.createTempFile("fn-export", ".fitnotes").toFile().apply { delete(); deleteOnExit() }
         val withHalf = log.copy(sets = listOf(LoggedSet(1, 1, LocalDate.of(2026, 8, 5), 82.5, WeightUnit.KG, 8, true, false)))

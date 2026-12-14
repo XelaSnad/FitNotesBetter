@@ -110,6 +110,15 @@ interface WorkoutDao {
     @Query("DELETE FROM plates")
     fun deleteAllPlates()
 
+    @Query("SELECT * FROM goals ORDER BY sortOrder, id")
+    fun goals(): List<GoalEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun insertGoal(entity: GoalEntity)
+
+    @Query("DELETE FROM goals")
+    fun deleteAllGoals()
+
     @Transaction
     fun deleteRoutineCascade(routineId: Long) {
         deleteRoutineExercisesFor(routineId)
@@ -154,7 +163,9 @@ interface WorkoutDao {
         measurementRecords: List<MeasurementRecordEntity>,
         barbells: List<BarbellEntity>,
         plates: List<PlateEntity>,
+        goals: List<GoalEntity>,
     ) {
+        deleteAllGoals(); goals.forEach { insertGoal(it) }
         deleteAllBarbells(); barbells.forEach { insertBarbell(it) }
         deleteAllPlates(); plates.forEach { insertPlate(it) }
         deleteAllMeasurementRecords(); deleteAllMeasurementTypes()

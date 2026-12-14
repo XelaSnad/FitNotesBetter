@@ -70,4 +70,5 @@ data class Backup(
     val measurementRecords: List<com.fitnotesbetter.core.measure.MeasurementRecord> = emptyList(),
     val barbells: List<com.fitnotesbetter.core.equipment.Barbell> = emptyList(),
     val plates: List<com.fitnotesbetter.core.equipment.Plate> = emptyList(),
+    val goals: List<com.fitnotesbetter.core.goal.Goal> = emptyList(),
 )
