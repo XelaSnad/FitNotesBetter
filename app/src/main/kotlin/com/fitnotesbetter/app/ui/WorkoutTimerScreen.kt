@@ -167,7 +167,7 @@ private fun WorkoutSummary(workout: ActiveWorkout, onDone: () -> Unit) {
     Text("Total lifted: ${"%.0f".format(volume)} kg")
     if (equivalent != null) {
         Text(
-            "You lifted ${equivalent.count} ${equivalent.animal.name}",
+            "You lifted ${equivalent.label()}",
             style = MaterialTheme.typography.titleLarge,
         )
         Text(

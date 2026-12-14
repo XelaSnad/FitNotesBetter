@@ -3,10 +3,16 @@ package com.fitnotesbetter.core.animals
 import kotlin.math.abs
 
 /** An animal with a typical adult weight in kg, used as the unit for volume comparisons. */
-data class Animal(val name: String, val averageKg: Double)
+data class Animal(val name: String, val averageKg: Double) {
+    /** Plural form used when the count is not one, e.g. "Wolves", "Siberian huskies". */
+    val plural: String get() = Plurals.of(name)
+}
 
 /** The animal chosen to describe a volume. [count] is the whole number shown; [exactCount] is the raw division. */
-data class AnimalEquivalent(val animal: Animal, val count: Int, val exactCount: Double)
+data class AnimalEquivalent(val animal: Animal, val count: Int, val exactCount: Double) {
+    /** The animal name with the right number: "1 Sheep", "4 Sheep" (plural form for counts other than one). */
+    fun label(): String = "$count ${if (count == 1) animal.name else animal.plural}"
+}
 
 object AnimalEquivalents {
 
