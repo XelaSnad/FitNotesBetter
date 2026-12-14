@@ -57,6 +57,24 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
     var analysisExerciseId by remember { mutableStateOf<Long?>(null) }
     var historyExerciseId by remember { mutableStateOf<Long?>(null) }
     var startRoutineId by remember { mutableStateOf<Long?>(null) }
+    var exportStatus by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        exportStatus = "Exporting..."
+        scope.launch {
+            try {
+                val snapshot = withContext(Dispatchers.IO) { store.snapshot() }
+                val rounded = withContext(Dispatchers.IO) {
+                    com.fitnotesbetter.app.data.BackupExporter.export(context, snapshot, settings.weightUnit, uri)
+                }
+                exportStatus = if (rounded == 0) "Exported." else "Exported. $rounded set(s) had fractional weights rounded to whole numbers."
+            } catch (e: Exception) {
+                exportStatus = "Export failed: ${e.message}"
+            }
+        }
+    }
     var suggestedWeight by remember { mutableStateOf<Double?>(null) }
     var restTimer by remember { mutableStateOf<com.fitnotesbetter.core.rest.RestTimer?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -278,6 +296,8 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
         Destination.Settings -> {
             SettingsContent(
                 settings = settings,
+                exportStatus = exportStatus,
+                onExport = { exportLauncher.launch("FitNotes_Better_${LocalDate.now()}.fitnotes") },
                 onChange = { updated ->
                     settings = updated
                     settingsStore.save(updated)

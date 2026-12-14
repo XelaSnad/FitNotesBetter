@@ -18,7 +18,13 @@ import java.time.DayOfWeek
 
 /** Settings screen: weight unit and first day of the week. Stateless; changes go through [onChange]. */
 @Composable
-fun SettingsContent(settings: AppSettings, onChange: (AppSettings) -> Unit, onBack: () -> Unit) {
+fun SettingsContent(
+    settings: AppSettings,
+    onChange: (AppSettings) -> Unit,
+    onExport: () -> Unit = {},
+    exportStatus: String? = null,
+    onBack: () -> Unit,
+) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
 
@@ -45,6 +51,10 @@ fun SettingsContent(settings: AppSettings, onChange: (AppSettings) -> Unit, onBa
                 }
             }
         }
+
+        Text("Data", style = MaterialTheme.typography.titleMedium)
+        Button(onClick = onExport) { Text("Export .fitnotes backup") }
+        exportStatus?.let { Text(it) }
 
         OutlinedButton(onClick = onBack) { Text("Back to log") }
     }
