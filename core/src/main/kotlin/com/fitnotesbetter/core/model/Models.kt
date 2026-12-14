@@ -1,0 +1,68 @@
+package com.fitnotesbetter.core.model
+
+import java.time.LocalDate
+
+enum class WeightUnit(val symbol: String) {
+    KG("kg"),
+    LB("lb");
+
+    companion object {
+        fun fromSymbol(value: String): WeightUnit? =
+            entries.firstOrNull { it.symbol.equals(value.trim(), ignoreCase = true) }
+    }
+}
+
+data class Category(
+    val id: Long,
+    val name: String,
+    val colourArgb: Int,
+    val sortOrder: Int,
+)
+
+data class Exercise(
+    val id: Long,
+    val name: String,
+    val categoryId: Long,
+    val notes: String?,
+    val isFavourite: Boolean,
+)
+
+/** One logged set. Weight is in [unit]; FitNotes stores it as a bare integer per unit. */
+data class LoggedSet(
+    val id: Long,
+    val exerciseId: Long,
+    val date: LocalDate,
+    val weight: Double,
+    val unit: WeightUnit,
+    val reps: Int,
+    val isComplete: Boolean,
+    val isPersonalRecord: Boolean,
+)
+
+data class BodyWeightEntry(
+    val id: Long,
+    val date: LocalDate,
+    val weight: Double,
+    val bodyFatPercent: Double,
+    val comment: String?,
+)
+
+data class WorkoutComment(
+    val id: Long,
+    val date: LocalDate,
+    val text: String,
+)
+
+/**
+ * Everything read from a FitNotes backup that this version understands.
+ * [skippedTables] lists tables that hold rows but are not imported yet (name to row count).
+ */
+data class Backup(
+    val weightUnit: WeightUnit,
+    val categories: List<Category>,
+    val exercises: List<Exercise>,
+    val sets: List<LoggedSet>,
+    val bodyWeights: List<BodyWeightEntry>,
+    val workoutComments: List<WorkoutComment>,
+    val skippedTables: Map<String, Int>,
+)

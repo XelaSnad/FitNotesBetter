@@ -1,0 +1,9 @@
+.gradle/
+build/
+*.iml
+.idea/
+local.properties
+# Private user data. Never commit backups or exports.
+*.fitnotes
+*.fitnotes.*
+*.sqlite

@@ -1,0 +1,14 @@
+package com.fitnotesbetter.core.model
+
+/**
+ * The workout data the app stores and exchanges with CSV. Ids are local to this object.
+ * Sets refer to exercises by id, and exercises refer to categories by id.
+ */
+data class WorkoutLog(
+    val categories: List<Category>,
+    val exercises: List<Exercise>,
+    val sets: List<LoggedSet>,
+)
+
+/** Keeps the workout part of a backup. Body weight and comments are not part of the log. */
+fun Backup.toWorkoutLog(): WorkoutLog = WorkoutLog(categories, exercises, sets)
