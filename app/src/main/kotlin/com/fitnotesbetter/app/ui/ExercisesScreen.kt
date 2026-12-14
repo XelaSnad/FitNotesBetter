@@ -3,6 +3,8 @@ package com.fitnotesbetter.app.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.fitnotesbetter.core.model.ExerciseType
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +35,8 @@ import com.fitnotesbetter.core.model.WorkoutLog
 @Composable
 fun ExercisesContent(
     log: WorkoutLog,
-    onAdd: (name: String, categoryId: Long) -> Unit,
-    onUpdate: (id: Long, name: String, categoryId: Long) -> Unit = { _, _, _ -> },
+    onAdd: (name: String, categoryId: Long, type: ExerciseType) -> Unit,
+    onUpdate: (id: Long, name: String, categoryId: Long, type: ExerciseType) -> Unit = { _, _, _, _ -> },
     onDelete: (id: Long) -> Unit = {},
     onHistory: (exerciseId: Long) -> Unit = {},
     onBack: () -> Unit,
@@ -41,10 +44,12 @@ fun ExercisesContent(
     val historyOpen = onHistory
     var name by remember { mutableStateOf("") }
     var categoryId by remember { mutableStateOf(log.categories.firstOrNull()?.id ?: -1L) }
+    var type by remember { mutableStateOf(ExerciseType.WEIGHT_AND_REPS) }
     var error by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Exercise?>(null) }
     var editName by remember { mutableStateOf("") }
     var editCategoryId by remember { mutableStateOf(-1L) }
+    var editType by remember { mutableStateOf(ExerciseType.WEIGHT_AND_REPS) }
     var editError by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -61,10 +66,11 @@ fun ExercisesContent(
                 singleLine = true,
             )
             CategoryChips(log, categoryId) { categoryId = it }
+            TypeChips(type) { type = it }
             Button(onClick = {
                 error = ExerciseCatalog.validateNewExerciseName(name, categoryId, log)
                 if (error == null) {
-                    onAdd(name.trim(), categoryId)
+                    onAdd(name.trim(), categoryId, type)
                     name = ""
                 }
             }) { Text("Add exercise") }
@@ -82,12 +88,13 @@ fun ExercisesContent(
                     singleLine = true,
                 )
                 CategoryChips(log, editCategoryId) { editCategoryId = it }
+                TypeChips(editType) { editType = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         val others = log.copy(exercises = log.exercises.filter { it.id != exercise.id })
                         editError = ExerciseCatalog.validateNewExerciseName(editName, editCategoryId, others)
                         if (editError == null) {
-                            onUpdate(exercise.id, editName.trim(), editCategoryId)
+                            onUpdate(exercise.id, editName.trim(), editCategoryId, editType)
                             editing = null
                         }
                     }) { Text("Save") }
@@ -108,6 +115,7 @@ fun ExercisesContent(
                             editing = exercise
                             editName = exercise.name
                             editCategoryId = exercise.categoryId
+                            editType = exercise.type
                             editError = null
                         },
                     )
@@ -116,6 +124,20 @@ fun ExercisesContent(
         }
 
         OutlinedButton(onClick = onBack) { Text("Back to log") }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TypeChips(selected: ExerciseType, onSelect: (ExerciseType) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        ExerciseType.entries.forEach { t ->
+            if (t == selected) {
+                Button(onClick = {}) { Text(t.label) }
+            } else {
+                OutlinedButton(onClick = { onSelect(t) }) { Text(t.label) }
+            }
+        }
     }
 }
 

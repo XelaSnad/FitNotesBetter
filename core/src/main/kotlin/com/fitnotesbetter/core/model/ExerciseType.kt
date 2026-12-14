@@ -7,14 +7,16 @@ package com.fitnotesbetter.core.model
  */
 enum class ExerciseType(
     val code: Long,
+    /** Name shown in the app. */
+    val label: String,
     val usesWeight: Boolean,
     val usesReps: Boolean,
     val usesDistance: Boolean,
     val usesTime: Boolean,
 ) {
-    WEIGHT_AND_REPS(0, usesWeight = true, usesReps = true, usesDistance = false, usesTime = false),
-    DISTANCE_AND_TIME(1, usesWeight = false, usesReps = false, usesDistance = true, usesTime = true),
-    TIME(3, usesWeight = false, usesReps = false, usesDistance = false, usesTime = true);
+    WEIGHT_AND_REPS(0, "Weight and reps", usesWeight = true, usesReps = true, usesDistance = false, usesTime = false),
+    DISTANCE_AND_TIME(1, "Distance and time", usesWeight = false, usesReps = false, usesDistance = true, usesTime = true),
+    TIME(3, "Time only", usesWeight = false, usesReps = false, usesDistance = false, usesTime = true);
 
     companion object {
         /** The type for a FitNotes code, or null when the code is not mapped yet. */

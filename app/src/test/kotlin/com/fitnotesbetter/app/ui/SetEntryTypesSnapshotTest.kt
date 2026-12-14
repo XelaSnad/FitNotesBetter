@@ -1,0 +1,30 @@
+package com.fitnotesbetter.app.ui
+
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.fitnotesbetter.core.model.ExerciseType
+import com.fitnotesbetter.core.model.WeightUnit
+import org.junit.Rule
+import org.junit.Test
+
+class SetEntryTypesSnapshotTest {
+    @get:Rule val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_5)
+
+    @Test
+    fun timeOnlyEntry() {
+        paparazzi.snapshot {
+            FitNotesTheme {
+                SetEntryContent(exerciseName = "Plank", unit = WeightUnit.KG, type = ExerciseType.TIME, onSave = {}, onCancel = {})
+            }
+        }
+    }
+
+    @Test
+    fun distanceAndTimeEntry() {
+        paparazzi.snapshot {
+            FitNotesTheme {
+                SetEntryContent(exerciseName = "Cycling", unit = WeightUnit.KG, type = ExerciseType.DISTANCE_AND_TIME, onSave = {}, onCancel = {})
+            }
+        }
+    }
+}

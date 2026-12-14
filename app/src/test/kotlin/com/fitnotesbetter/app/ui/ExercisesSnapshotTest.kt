@@ -26,6 +26,6 @@ class ExercisesSnapshotTest {
 
     @Test
     fun exercisesGroupedByCategory() {
-        paparazzi.snapshot { FitNotesTheme { ExercisesContent(log, onAdd = { _, _ -> }, onBack = {}) } }
+        paparazzi.snapshot { FitNotesTheme { ExercisesContent(log, onAdd = { _, _, _ -> }, onBack = {}) } }
     }
 }
