@@ -324,6 +324,21 @@ fun AppRoot(
                 goals = log.goals.sortedBy { it.sortOrder },
                 exerciseNames = log.exercises.associate { it.id to it.name },
                 progress = { com.fitnotesbetter.core.goal.Goals.progress(it, log.sets) },
+                unit = settings.weightUnit,
+                onAdd = { exerciseId, weight, reps, title ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            store.addGoal(exerciseId, weight, reps, settings.weightUnit, title, startDate = null)
+                        }
+                        reload()
+                    }
+                },
+                onDelete = { goalId ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.deleteGoal(goalId) }
+                        reload()
+                    }
+                },
                 onBack = { destination = Destination.Log },
             )
         }
