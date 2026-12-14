@@ -31,6 +31,7 @@ fun HomeLogContent(
     exerciseNames: Map<Long, String>,
     onAddSet: () -> Unit,
     onToggleComplete: (setId: Long, complete: Boolean) -> Unit = { _, _ -> },
+    exerciseTypes: Map<Long, com.fitnotesbetter.core.model.ExerciseType> = emptyMap(),
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -50,7 +51,9 @@ fun HomeLogContent(
                             exSets.forEach { set ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "${WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol} x ${set.reps}",
+                                        com.fitnotesbetter.core.format.SetFormat.describe(
+                                            set, exerciseTypes[exerciseId] ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS,
+                                        ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         modifier = Modifier.weight(1f),
                                     )

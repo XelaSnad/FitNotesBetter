@@ -190,6 +190,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                             reload()
                         }
                     },
+                    exerciseTypes = log.exercises.associate { it.id to it.type },
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { destination = Destination.Exercises }) { Text("Exercises") }

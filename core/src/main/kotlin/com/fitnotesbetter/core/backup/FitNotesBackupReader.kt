@@ -59,6 +59,8 @@ object FitNotesBackupReader {
                 categoryId = row.long("category_id"),
                 notes = row.string("notes")?.takeIf { it.isNotBlank() },
                 isFavourite = row.long("is_favourite", 0L) != 0L,
+                type = com.fitnotesbetter.core.model.ExerciseType.fromCode(row.long("exercise_type_id", 0L))
+                    ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS,
             )
         }
 
@@ -72,6 +74,8 @@ object FitNotesBackupReader {
                 reps = row.long("reps", 0L).toInt(),
                 isComplete = row.long("is_complete", 0L) != 0L,
                 isPersonalRecord = row.long("is_personal_record", 0L) != 0L,
+                distance = row.double("distance", 0.0),
+                durationSeconds = row.long("duration_seconds", 0L).toInt(),
             )
         }
 

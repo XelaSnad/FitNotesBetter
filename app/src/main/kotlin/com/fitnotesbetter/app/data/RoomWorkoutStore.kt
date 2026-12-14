@@ -39,11 +39,12 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
 
     override fun snapshot(): WorkoutLog = WorkoutLog(
         categories = dao.categories().map { Category(it.id, it.name, it.colourArgb, it.sortOrder) },
-        exercises = dao.exercises().map { Exercise(it.id, it.name, it.categoryId, it.notes, it.isFavourite) },
+        exercises = dao.exercises().map { Exercise(it.id, it.name, it.categoryId, it.notes, it.isFavourite, typeOf(it.type)) },
         sets = dao.sets().map {
             LoggedSet(
                 it.id, it.exerciseId, LocalDate.parse(it.date), it.weight,
                 WeightUnit.fromSymbol(it.unit) ?: WeightUnit.KG, it.reps, it.isComplete, it.isPersonalRecord,
+                it.distance, it.durationSeconds,
             )
         },
         bodyWeights = dao.bodyWeights().map {
@@ -125,10 +126,11 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         return record
     }
 
-    override fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?) {
+    override fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType?) {
         require(dao.categories().any { it.id == categoryId }) { "Unknown category $categoryId" }
         require(dao.exercises().any { it.id == id }) { "Unknown exercise $id" }
         dao.updateExercise(id, name.trim(), categoryId, notes)
+        if (type != null) dao.updateExerciseType(id, type.name)
     }
 
     override fun setExerciseDetails(id: Long, notes: String?, isFavourite: Boolean) {
@@ -151,10 +153,10 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         return category
     }
 
-    override fun addExercise(name: String, categoryId: Long, notes: String?): Exercise {
+    override fun addExercise(name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType): Exercise {
         require(dao.categories().any { it.id == categoryId }) { "Unknown category $categoryId" }
-        val exercise = Exercise(nextId(dao.exercises().map { it.id }), name.trim(), categoryId, notes, isFavourite = false)
-        dao.insertExercise(ExerciseEntity(exercise.id, exercise.name, exercise.categoryId, exercise.notes, exercise.isFavourite))
+        val exercise = Exercise(nextId(dao.exercises().map { it.id }), name.trim(), categoryId, notes, isFavourite = false, type = type)
+        dao.insertExercise(ExerciseEntity(exercise.id, exercise.name, exercise.categoryId, exercise.notes, exercise.isFavourite, type.name))
         return exercise
     }
 
@@ -162,20 +164,24 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         dao.updateSetComplete(setId, complete)
     }
 
-    override fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet {
+    override fun addSet(
+        exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int,
+        distance: Double, durationSeconds: Int,
+    ): LoggedSet {
         require(dao.exercises().any { it.id == exerciseId }) { "Unknown exercise $exerciseId" }
-        require(weight >= 0 && reps >= 1) { "Weight must be >= 0 and reps >= 1" }
-        val set = LoggedSet(nextId(dao.sets().map { it.id }), exerciseId, date, weight, unit, reps, isComplete = true, isPersonalRecord = false)
-        dao.insertSet(SetEntity(set.id, exerciseId, date.toString(), weight, unit.symbol, reps, isComplete = true, isPersonalRecord = false))
+        require(weight >= 0 && reps >= 0 && distance >= 0 && durationSeconds >= 0) { "Values must not be negative" }
+        require(reps >= 1 || distance > 0 || durationSeconds > 0) { "A set needs reps, a distance or a duration" }
+        val set = LoggedSet(nextId(dao.sets().map { it.id }), exerciseId, date, weight, unit, reps, isComplete = true, isPersonalRecord = false, distance = distance, durationSeconds = durationSeconds)
+        dao.insertSet(SetEntity(set.id, exerciseId, date.toString(), weight, unit.symbol, reps, isComplete = true, isPersonalRecord = false, distance = distance, durationSeconds = durationSeconds))
         return set
     }
 
     override fun replaceAll(log: WorkoutLog) {
         dao.replaceAll(
             log.categories.map { CategoryEntity(it.id, it.name, it.colourArgb, it.sortOrder) },
-            log.exercises.map { ExerciseEntity(it.id, it.name, it.categoryId, it.notes, it.isFavourite) },
+            log.exercises.map { ExerciseEntity(it.id, it.name, it.categoryId, it.notes, it.isFavourite, it.type.name) },
             log.sets.map {
-                SetEntity(it.id, it.exerciseId, it.date.toString(), it.weight, it.unit.symbol, it.reps, it.isComplete, it.isPersonalRecord)
+                SetEntity(it.id, it.exerciseId, it.date.toString(), it.weight, it.unit.symbol, it.reps, it.isComplete, it.isPersonalRecord, it.distance, it.durationSeconds)
             },
             log.bodyWeights.map { BodyWeightEntity(it.id, it.date.toString(), it.weight, it.bodyFatPercent, it.comment) },
             log.routines.map { RoutineEntity(it.id, it.name, it.notes) },
@@ -193,4 +199,8 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
     }
 
     private fun nextId(existing: List<Long>): Long = (existing.maxOrNull() ?: 0L) + 1L
+
+    private fun typeOf(name: String): com.fitnotesbetter.core.model.ExerciseType =
+        runCatching { com.fitnotesbetter.core.model.ExerciseType.valueOf(name) }
+            .getOrDefault(com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS)
 }

@@ -18,6 +18,8 @@ data class ExerciseEntity(
     val categoryId: Long,
     val notes: String?,
     val isFavourite: Boolean,
+    /** ExerciseType.name, for example "WEIGHT_AND_REPS". */
+    val type: String = "WEIGHT_AND_REPS",
 )
 
 /** Dates are stored as ISO yyyy-MM-dd text, the same as FitNotes. Units are "kg" or "lb". */
@@ -31,6 +33,8 @@ data class SetEntity(
     val reps: Int,
     val isComplete: Boolean,
     val isPersonalRecord: Boolean,
+    val distance: Double = 0.0,
+    val durationSeconds: Int = 0,
 )
 
 @Entity(tableName = "body_weights")

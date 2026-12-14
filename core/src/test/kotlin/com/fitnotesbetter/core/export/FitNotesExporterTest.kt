@@ -120,6 +120,31 @@ class FitNotesExporterTest {
     }
 
     @Test
+    fun exerciseTypesAndCardioFieldsReadBack() {
+        val typed = WorkoutLog(
+            categories = listOf(Category(1, "Cardio", 0, 0)),
+            exercises = listOf(
+                Exercise(1, "Cycling", 1, null, false, com.fitnotesbetter.core.model.ExerciseType.DISTANCE_AND_TIME),
+                Exercise(2, "Plank", 1, null, false, com.fitnotesbetter.core.model.ExerciseType.TIME),
+            ),
+            sets = listOf(
+                LoggedSet(1, 1, LocalDate.of(2026, 12, 1), 0.0, WeightUnit.KG, 0, true, false, distance = 5000.0, durationSeconds = 1200),
+                LoggedSet(2, 2, LocalDate.of(2026, 12, 1), 0.0, WeightUnit.KG, 0, true, false, durationSeconds = 60),
+            ),
+        )
+        val file = Files.createTempFile("fn-types", ".fitnotes").toFile().apply { delete(); deleteOnExit() }
+        JdbcTarget(file).use { FitNotesExporter.export(typed, WeightUnit.KG, it) }
+
+        val back = SqliteFileSource.open(file).use { FitNotesBackupReader.read(it) }
+        assertEquals(
+            listOf(com.fitnotesbetter.core.model.ExerciseType.DISTANCE_AND_TIME, com.fitnotesbetter.core.model.ExerciseType.TIME),
+            back.exercises.map { it.type },
+        )
+        assertEquals(listOf(5000.0, 0.0), back.sets.map { it.distance })
+        assertEquals(listOf(1200, 60), back.sets.map { it.durationSeconds })
+    }
+
+    @Test
     fun countsFractionalWeightsThatAreRounded() {
         val file = Files.createTempFile("fn-export", ".fitnotes").toFile().apply { delete(); deleteOnExit() }
         val withHalf = log.copy(sets = listOf(LoggedSet(1, 1, LocalDate.of(2026, 8, 5), 82.5, WeightUnit.KG, 8, true, false)))

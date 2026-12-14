@@ -64,8 +64,8 @@ object FitNotesExporter {
         }
         log.exercises.forEach {
             target.execute(
-                "INSERT INTO exercise(_id, name, category_id, notes, is_favourite) VALUES (?, ?, ?, ?, ?)",
-                listOf(it.id, it.name, it.categoryId, it.notes, if (it.isFavourite) 1 else 0),
+                "INSERT INTO exercise(_id, name, category_id, notes, is_favourite, exercise_type_id) VALUES (?, ?, ?, ?, ?, ?)",
+                listOf(it.id, it.name, it.categoryId, it.notes, if (it.isFavourite) 1 else 0, it.type.code),
             )
         }
 
@@ -74,9 +74,9 @@ object FitNotesExporter {
             val whole = set.weight.roundToLong()
             if (whole.toDouble() != set.weight) rounded++
             target.execute(
-                "INSERT INTO training_log(_id, exercise_id, date, metric_weight, reps, unit, is_personal_record, is_complete) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO training_log(_id, exercise_id, date, metric_weight, reps, unit, is_personal_record, is_complete, distance, duration_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 listOf(set.id, set.exerciseId, set.date.toString(), whole, set.reps, if (set.unit == WeightUnit.KG) 2 else 3,
-                    if (set.isPersonalRecord) 1 else 0, if (set.isComplete) 1 else 0),
+                    if (set.isPersonalRecord) 1 else 0, if (set.isComplete) 1 else 0, Math.round(set.distance), set.durationSeconds),
             )
         }
 

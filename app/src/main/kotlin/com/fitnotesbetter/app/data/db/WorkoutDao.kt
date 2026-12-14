@@ -135,6 +135,9 @@ interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertSet(entity: SetEntity)
 
+    @Query("UPDATE exercises SET type = :type WHERE id = :id")
+    fun updateExerciseType(id: Long, type: String)
+
     @Query("UPDATE sets SET isComplete = :complete WHERE id = :id")
     fun updateSetComplete(id: Long, complete: Boolean)
 
