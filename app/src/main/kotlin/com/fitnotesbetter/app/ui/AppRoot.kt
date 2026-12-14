@@ -75,6 +75,60 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
             }
         }
     }
+    val csvExportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) { com.fitnotesbetter.core.csv.WorkoutCsv.write(store.snapshot()) }
+                withContext(Dispatchers.IO) { writeText(context, uri, text) }
+                exportStatus = "Workouts CSV exported."
+            } catch (e: Exception) {
+                exportStatus = "CSV export failed: ${e.message}"
+            }
+        }
+    }
+    val measurementCsvLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv"),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val text = withContext(Dispatchers.IO) { com.fitnotesbetter.core.csv.MeasurementCsv.write(store.snapshot()) }
+                withContext(Dispatchers.IO) { writeText(context, uri, text) }
+                exportStatus = "Measurements CSV exported."
+            } catch (e: Exception) {
+                exportStatus = "CSV export failed: ${e.message}"
+            }
+        }
+    }
+    val csvImportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val text = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("Cannot open the file")
+                    com.fitnotesbetter.core.csv.WorkoutCsv.read(text)
+                }
+                if (result.log.sets.isEmpty()) {
+                    exportStatus = "No sets imported. ${result.errors.firstOrNull() ?: "The file has no rows."}"
+                } else {
+                    withContext(Dispatchers.IO) {
+                        store.replaceAll(com.fitnotesbetter.core.csv.WorkoutCsv.merge(store.snapshot(), result.log))
+                    }
+                    log = withContext(Dispatchers.IO) { store.snapshot() }
+                    val skipped = if (result.errors.isEmpty()) "" else " ${result.errors.size} row(s) skipped, first: ${result.errors.first()}"
+                    exportStatus = "Imported ${result.log.sets.size} set(s).$skipped"
+                }
+            } catch (e: Exception) {
+                exportStatus = "CSV import failed: ${e.message}"
+            }
+        }
+    }
     var suggestedWeight by remember { mutableStateOf<Double?>(null) }
     var restTimer by remember { mutableStateOf<com.fitnotesbetter.core.rest.RestTimer?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -319,6 +373,9 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 settings = settings,
                 exportStatus = exportStatus,
                 onExport = { exportLauncher.launch("FitNotes_Better_${LocalDate.now()}.fitnotes") },
+                onExportWorkoutCsv = { csvExportLauncher.launch("FitNotes_Better_workouts_${LocalDate.now()}.csv") },
+                onImportWorkoutCsv = { csvImportLauncher.launch(arrayOf("text/*")) },
+                onExportMeasurementsCsv = { measurementCsvLauncher.launch("FitNotes_Better_measurements_${LocalDate.now()}.csv") },
                 onChange = { updated ->
                     settings = updated
                     settingsStore.save(updated)
@@ -388,4 +445,10 @@ fun ExercisePickerContent(exercises: List<Exercise>, onPick: (Exercise) -> Unit,
         }
         OutlinedButton(onClick = onCancel) { Text("Cancel") }
     }
+}
+
+/** Writes [text] as UTF-8 to a document the user picked. */
+private fun writeText(context: android.content.Context, uri: Uri, text: String) {
+    context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+        ?: error("Cannot open the file")
 }
