@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -103,6 +103,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     OutlinedButton(onClick = { destination = Destination.Settings }) { Text("Settings") }
                     OutlinedButton(onClick = { destination = Destination.Routines }) { Text("Routines") }
                     OutlinedButton(onClick = { destination = Destination.Analysis }) { Text("Analysis") }
+                    OutlinedButton(onClick = { destination = Destination.Breakdown }) { Text("Breakdown") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -162,6 +163,10 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     onBack = { destination = Destination.Exercises },
                 )
             }
+        }
+
+        Destination.Breakdown -> {
+            BreakdownContent(log = log, today = LocalDate.now(), onBack = { destination = Destination.Log })
         }
 
         Destination.Analysis -> {
