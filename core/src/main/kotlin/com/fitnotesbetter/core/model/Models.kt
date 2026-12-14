@@ -65,4 +65,7 @@ data class Backup(
     val bodyWeights: List<BodyWeightEntry>,
     val workoutComments: List<WorkoutComment>,
     val skippedTables: Map<String, Int>,
+    val routines: List<com.fitnotesbetter.core.routine.Routine> = emptyList(),
+    val measurementTypes: List<com.fitnotesbetter.core.measure.MeasurementType> = emptyList(),
+    val measurementRecords: List<com.fitnotesbetter.core.measure.MeasurementRecord> = emptyList(),
 )
