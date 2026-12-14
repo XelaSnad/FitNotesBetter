@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout, Goals, Strength }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout, Goals, Strength, Equipment }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -208,6 +208,7 @@ fun AppRoot(
                     OutlinedButton(onClick = { destination = Destination.Calculators }) { Text("Tools") }
                     OutlinedButton(onClick = { destination = Destination.Goals }) { Text("Goals") }
                     OutlinedButton(onClick = { destination = Destination.Strength }) { Text("Strength") }
+                    OutlinedButton(onClick = { destination = Destination.Equipment }) { Text("Bars") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -308,6 +309,36 @@ fun AppRoot(
                 onBack = { destination = Destination.Log },
                 availablePlates = com.fitnotesbetter.core.equipment.Equipment.enabledPlateWeightsKg(log.plates)
                     .ifEmpty { DefaultPlatesKg },
+            )
+        }
+
+        Destination.Equipment -> {
+            EquipmentContent(
+                barbells = log.barbells,
+                plates = log.plates,
+                unit = settings.weightUnit,
+                onAddBarbell = { weight ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addBarbell(weight, settings.weightUnit) }
+                        reload()
+                    }
+                },
+                onDeleteBarbell = { id ->
+                    scope.launch { withContext(Dispatchers.IO) { store.deleteBarbell(id) }; reload() }
+                },
+                onAddPlate = { weight, count ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addPlate(weight, settings.weightUnit, count) }
+                        reload()
+                    }
+                },
+                onSetPlateEnabled = { id, enabled ->
+                    scope.launch { withContext(Dispatchers.IO) { store.setPlateEnabled(id, enabled) }; reload() }
+                },
+                onDeletePlate = { id ->
+                    scope.launch { withContext(Dispatchers.IO) { store.deletePlate(id) }; reload() }
+                },
+                onBack = { destination = Destination.Log },
             )
         }
 
