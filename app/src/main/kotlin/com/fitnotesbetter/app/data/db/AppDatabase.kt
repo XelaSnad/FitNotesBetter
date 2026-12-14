@@ -8,8 +8,8 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [CategoryEntity::class, ExerciseEntity::class, SetEntity::class, BodyWeightEntity::class,
         RoutineEntity::class, RoutineSectionEntity::class, RoutineExerciseEntity::class,
-        MeasurementTypeEntity::class, MeasurementRecordEntity::class],
-    version = 4,
+        MeasurementTypeEntity::class, MeasurementRecordEntity::class, BarbellEntity::class, PlateEntity::class],
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
