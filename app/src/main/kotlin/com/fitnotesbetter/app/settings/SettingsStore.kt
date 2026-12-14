@@ -14,6 +14,13 @@ class SettingsStore(context: Context) {
         restSeconds = if (prefs.contains("rest_seconds")) prefs.getInt("rest_seconds", AppSettings.DEFAULT_REST_SECONDS) else null,
     )
 
+    /** The folder the automatic backup writes to, as a content URI string, or null when it is off. */
+    fun autoBackupFolder(): String? = prefs.getString("auto_backup_folder", null)
+
+    fun setAutoBackupFolder(uri: String?) {
+        prefs.edit().putString("auto_backup_folder", uri).apply()
+    }
+
     fun save(settings: AppSettings) {
         prefs.edit()
             .putString("weight_unit", settings.weightUnit.symbol)
