@@ -17,21 +17,22 @@ class AnimalEquivalentsTest {
     }
 
     @Test
-    fun everfitParityEntriesMatchTheApkWeights() {
-        val expected = listOf(
-            "Chameleon" to 0.5, "Flamingo" to 8.8, "Raccoon" to 14.0, "Corgi" to 24.0, "Fox" to 31.0,
-            "Monkey" to 42.0, "Siberian husky" to 44.0, "Penguin" to 51.0, "Golden retriever" to 65.0,
-            "Alpaca" to 150.0, "Panda" to 185.0, "Rhino" to 3080.0, "Lion" to 420.0,
-            "Crocodile" to 990.0, "Northern giraffe" to 1800.0, "Narwhal" to 2100.0, "Walrus" to 2200.0,
-            "Elephant" to 8800.0, "King Kong" to 20000.0, "Humpback whale" to 66000.0,
-            "Killer whale" to 80000.0, "Blue whale" to 110000.0, "Toucan" to 1.7, "Llama" to 364.0,
-            "Kangaroo" to 200.0, "Wolf" to 108.0, "Rooster" to 7.0, "Umbrella cockatoo" to 1.5,
-            "Albatross" to 20.0, "Ostrich" to 270.0, "Cow" to 1400.0, "Sheep" to 200.0,
-            "Camel" to 1100.0, "Goat" to 150.0, "Horse" to 1540.0, "Squirrel" to 1.5,
+    fun everfitAnimalsAreIncludedWithRealisticWeights() {
+        val names = listOf(
+            "Chameleon", "Flamingo", "Raccoon", "Corgi", "Fox", "Monkey", "Siberian husky", "Penguin",
+            "Golden retriever", "Alpaca", "Panda", "Rhino", "Lion", "Crocodile", "Northern giraffe", "Narwhal",
+            "Walrus", "Elephant", "King Kong", "Humpback whale", "Killer whale", "Blue whale", "Toucan", "Llama",
+            "Kangaroo", "Wolf", "Rooster", "Umbrella cockatoo", "Albatross", "Ostrich", "Cow", "Sheep", "Camel",
+            "Goat", "Horse", "Squirrel",
         )
-        assertEquals(Animals.EVERFIT_PARITY_COUNT, expected.size)
-        val parity = Animals.all.take(Animals.EVERFIT_PARITY_COUNT)
-        assertEquals(expected, parity.map { it.name to it.averageKg })
+        assertEquals(Animals.EVERFIT_PARITY_COUNT, names.size)
+        assertEquals(names, Animals.all.take(Animals.EVERFIT_PARITY_COUNT).map { it.name })
+
+        // Realistic averages, not Everfit's table values (200 kg sheep, 8800 kg elephant).
+        fun kg(name: String) = Animals.all.single { it.name == name }.averageKg
+        assertEquals(80.0, kg("Sheep"))
+        assertEquals(4500.0, kg("Elephant"))
+        assertEquals(32.0, kg("Golden retriever"))
     }
 
     @Test
