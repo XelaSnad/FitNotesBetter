@@ -36,6 +36,12 @@ interface WorkoutStore {
 
     /** Marks a set as done or not done. Unknown ids are ignored. */
     fun setComplete(setId: Long, complete: Boolean)
+
+    /** Adds a goal for [exerciseId]. Throws if the exercise is unknown. */
+    fun addGoal(exerciseId: Long, weight: Double, reps: Int, unit: WeightUnit, title: String?, startDate: LocalDate?): com.fitnotesbetter.core.goal.Goal
+
+    /** Removes a goal. Unknown ids are ignored. */
+    fun deleteGoal(id: Long)
     fun addBodyWeight(date: LocalDate, weight: Double, bodyFatPercent: Double, comment: String?): BodyWeightEntry
     fun addRoutine(name: String, notes: String? = null): Routine
     fun addRoutineSection(routineId: Long, name: String): RoutineSection
@@ -149,6 +155,22 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
     override fun deleteExercise(id: Long) {
         exercises.removeAll { it.id == id }
         sets.removeAll { it.exerciseId == id }
+    }
+
+    override fun addGoal(exerciseId: Long, weight: Double, reps: Int, unit: WeightUnit, title: String?, startDate: LocalDate?): com.fitnotesbetter.core.goal.Goal {
+        require(exercises.any { it.id == exerciseId }) { "Unknown exercise $exerciseId" }
+        require(weight > 0 && reps >= 1) { "Goal needs a weight above 0 and at least 1 rep" }
+        val goal = com.fitnotesbetter.core.goal.Goal(
+            id = nextId(goals.map { it.id }), exerciseId = exerciseId, typeId = 0, weight = weight, reps = reps,
+            unit = unit, title = title?.trim()?.takeIf { it.isNotEmpty() }, startDate = startDate,
+            sortOrder = goals.size,
+        )
+        goals += goal
+        return goal
+    }
+
+    override fun deleteGoal(id: Long) {
+        goals.removeAll { it.id == id }
     }
 
     override fun setComplete(setId: Long, complete: Boolean) {
