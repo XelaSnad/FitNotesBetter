@@ -84,6 +84,15 @@ fun MeasurementsContent(
         }
 
         if (log.measurementTypes.isNotEmpty()) {
+            item {
+                val chosen = log.measurementTypes.firstOrNull { it.id == selectedTypeId }
+                val points = log.measurementRecords
+                    .filter { it.typeId == selectedTypeId }
+                    .sortedBy { it.date }
+                    .map { com.fitnotesbetter.core.progress.SeriesPoint(it.date, it.value) }
+                Text("Trend: ${chosen?.name ?: ""} (${chosen?.unit?.symbol ?: ""})", style = MaterialTheme.typography.titleMedium)
+                LineChart(points)
+            }
             item { Text("Record a reading", style = MaterialTheme.typography.titleMedium) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
