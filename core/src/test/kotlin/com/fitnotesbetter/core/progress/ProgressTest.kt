@@ -42,3 +42,22 @@ class ProgressTest {
         assertEquals(null, grid[10])
     }
 }
+
+class WeeklyVolumeTest {
+    @Test
+    fun groupsVolumeByMondayWeekAndFillsEmptyWeeks() {
+        val log = com.fitnotesbetter.core.model.WorkoutLog(
+            categories = listOf(com.fitnotesbetter.core.model.Category(1, "Chest", 0, 0)),
+            exercises = listOf(com.fitnotesbetter.core.model.Exercise(1, "Bench", 1, null, false)),
+            sets = listOf(
+                LoggedSet(1, 1, LocalDate.parse("2026-12-07"), 80.0, WeightUnit.KG, 10, true, false), // Monday
+                LoggedSet(2, 1, LocalDate.parse("2026-12-13"), 50.0, WeightUnit.KG, 10, true, false), // Sunday, same week
+                LoggedSet(3, 1, LocalDate.parse("2026-12-14"), 60.0, WeightUnit.KG, 5, true, false), // next week
+            ),
+        )
+        val series = Progress.weeklyVolumeForCategory(log, 1, LocalDate.parse("2026-12-16"), weeks = 3)
+        // Weeks start 2026-11-23, 11-30, 12-07, but only the last three ending this week: 11-30, 12-07, 12-14
+        assertEquals(listOf("2026-11-30", "2026-12-07", "2026-12-14"), series.map { it.date.toString() })
+        assertEquals(listOf(0.0, 1300.0, 300.0), series.map { it.value })
+    }
+}
