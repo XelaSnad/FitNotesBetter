@@ -121,10 +121,51 @@ object WorkoutCsv {
         return ImportResult(WorkoutLog(categories, exercises, sets), errors)
     }
 
+    /**
+     * Adds the rows of [imported] to [existing]. Categories and exercises are matched by name, so an exercise that
+     * already exists is reused and new ones get new ids. Sets are appended with new ids. Nothing else in [existing]
+     * changes. Sets whose exercise is missing from [imported] are skipped.
+     */
+    fun merge(existing: WorkoutLog, imported: WorkoutLog): WorkoutLog {
+        val categories = existing.categories.toMutableList()
+        val categoryIdByName = existing.categories.associate { it.name to it.id }.toMutableMap()
+        val existingCategoryName = existing.categories.associate { it.id to it.name }
+        val exercises = existing.exercises.toMutableList()
+        val exerciseIdByKey = existing.exercises
+            .associate { (existingCategoryName[it.categoryId].orEmpty() to it.name) to it.id }
+            .toMutableMap()
+        val importedCategoryName = imported.categories.associate { it.id to it.name }
+
+        val mergedExerciseId = mutableMapOf<Long, Long>()
+        imported.exercises.forEach { ex ->
+            val categoryName = importedCategoryName[ex.categoryId].orEmpty()
+            val key = categoryName to ex.name
+            val id = exerciseIdByKey.getOrPut(key) {
+                val categoryId = categoryIdByName.getOrPut(categoryName) {
+                    val newId = (categories.maxOfOrNull { it.id } ?: 0L) + 1L
+                    categories += Category(newId, categoryName, colourArgb = 0, sortOrder = categories.size)
+                    newId
+                }
+                val newId = (exercises.maxOfOrNull { it.id } ?: 0L) + 1L
+                exercises += Exercise(newId, ex.name, categoryId, notes = ex.notes, isFavourite = ex.isFavourite)
+                newId
+            }
+            mergedExerciseId[ex.id] = id
+        }
+
+        var nextSetId = (existing.sets.maxOfOrNull { it.id } ?: 0L) + 1L
+        val sets = existing.sets.toMutableList()
+        imported.sets.forEach { set ->
+            val exerciseId = mergedExerciseId[set.exerciseId] ?: return@forEach
+            sets += set.copy(id = nextSetId++, exerciseId = exerciseId)
+        }
+        return existing.copy(categories = categories, exercises = exercises, sets = sets)
+    }
+
     private fun formatWeight(value: Double): String =
         if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
 
-    private fun StringBuilder.appendRow(fields: List<String>) {
+    internal fun StringBuilder.appendRow(fields: List<String>) {
         fields.forEachIndexed { i, field ->
             if (i > 0) append(',')
             append(escape(field))
@@ -132,7 +173,7 @@ object WorkoutCsv {
         append('\n')
     }
 
-    private fun escape(field: String): String =
+    internal fun escape(field: String): String =
         if (field.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
             "\"" + field.replace("\"", "\"\"") + "\""
         } else {

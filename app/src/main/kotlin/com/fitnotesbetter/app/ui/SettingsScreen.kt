@@ -22,6 +22,9 @@ fun SettingsContent(
     settings: AppSettings,
     onChange: (AppSettings) -> Unit,
     onExport: () -> Unit = {},
+    onExportWorkoutCsv: () -> Unit = {},
+    onImportWorkoutCsv: () -> Unit = {},
+    onExportMeasurementsCsv: () -> Unit = {},
     exportStatus: String? = null,
     onBack: () -> Unit,
 ) {
@@ -54,6 +57,11 @@ fun SettingsContent(
 
         Text("Data", style = MaterialTheme.typography.titleMedium)
         Button(onClick = onExport) { Text("Export .fitnotes backup") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onExportWorkoutCsv) { Text("Export workouts CSV") }
+            OutlinedButton(onClick = onImportWorkoutCsv) { Text("Import workouts CSV") }
+        }
+        OutlinedButton(onClick = onExportMeasurementsCsv) { Text("Export measurements CSV") }
         exportStatus?.let { Text(it) }
 
         OutlinedButton(onClick = onBack) { Text("Back to log") }
