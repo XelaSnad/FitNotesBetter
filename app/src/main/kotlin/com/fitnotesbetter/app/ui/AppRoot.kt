@@ -212,15 +212,15 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
         Destination.Exercises -> {
             ExercisesContent(
                 log = log,
-                onAdd = { name, categoryId ->
+                onAdd = { name, categoryId, type ->
                     scope.launch {
-                        withContext(Dispatchers.IO) { store.addExercise(name, categoryId) }
+                        withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type) }
                         reload()
                     }
                 },
-                onUpdate = { id, name, categoryId ->
+                onUpdate = { id, name, categoryId, type ->
                     scope.launch {
-                        withContext(Dispatchers.IO) { store.updateExercise(id, name, categoryId, notes = null) }
+                        withContext(Dispatchers.IO) { store.updateExercise(id, name, categoryId, notes = null, type = type) }
                         reload()
                     }
                 },
@@ -424,8 +424,9 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 SetEntryContent(
                     exerciseName = exercise.name,
                     unit = settings.weightUnit,
+                    type = exercise.type,
                     initialWeight = suggestedWeight?.let { com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(it) } ?: "",
-                    previousSet = log.sets.filter { it.exerciseId == exercise.id }
+                    previousSet = log.sets.filter { it.exerciseId == exercise.id && exercise.type.usesWeight && exercise.type.usesReps }
                         .maxWithOrNull(compareBy<com.fitnotesbetter.core.model.LoggedSet> { it.date }.thenBy { it.id })
                         ?.let { last ->
                             val w = com.fitnotesbetter.core.equipment.Equipment.convert(last.weight, last.unit, settings.weightUnit)
@@ -434,7 +435,10 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     onSave = { valid ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                store.addSet(exercise.id, LocalDate.now(), valid.weight, settings.weightUnit, valid.reps)
+                                store.addSet(
+                                    exercise.id, LocalDate.now(), valid.weight, settings.weightUnit, valid.reps,
+                                    valid.distance, valid.durationSeconds,
+                                )
                             }
                             reload()
                             destination = Destination.Log
