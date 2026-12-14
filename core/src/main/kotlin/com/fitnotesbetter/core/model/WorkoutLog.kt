@@ -15,4 +15,6 @@ data class WorkoutLog(
 )
 
 /** Keeps the workout part of a backup. Body weight and comments are not part of the log. */
-fun Backup.toWorkoutLog(): WorkoutLog = WorkoutLog(categories, exercises, sets, bodyWeights)
+fun Backup.toWorkoutLog(): WorkoutLog = WorkoutLog(
+    categories, exercises, sets, bodyWeights, routines, measurementTypes, measurementRecords,
+)

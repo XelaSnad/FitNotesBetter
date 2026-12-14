@@ -1,6 +1,12 @@
 package com.fitnotesbetter.core.backup
 
+import com.fitnotesbetter.core.measure.MeasurementRecord
+import com.fitnotesbetter.core.measure.MeasurementType
+import com.fitnotesbetter.core.measure.MeasurementUnit
 import com.fitnotesbetter.core.model.Backup
+import com.fitnotesbetter.core.routine.Routine
+import com.fitnotesbetter.core.routine.RoutineExercise
+import com.fitnotesbetter.core.routine.RoutineSection
 import com.fitnotesbetter.core.model.BodyWeightEntry
 import com.fitnotesbetter.core.model.Category
 import com.fitnotesbetter.core.model.Exercise
@@ -18,6 +24,8 @@ object FitNotesBackupReader {
     /** Tables this version imports. Any other table with rows is reported in [Backup.skippedTables]. */
     private val importedTables = setOf(
         "Category", "exercise", "training_log", "BodyWeight", "WorkoutComment", "settings",
+        "Routine", "RoutineSection", "RoutineSectionExercise", "RoutineSectionExerciseSet",
+        "Measurement", "MeasurementRecord", "MeasurementUnit",
     )
 
     /** SQLite and Android bookkeeping tables. They never hold user data. */
@@ -25,10 +33,9 @@ object FitNotesBackupReader {
 
     /** Every FitNotes table we know of. Used to report what was not imported. */
     private val knownTables = importedTables + setOf(
-        "android_metadata", "sqlite_sequence", "Routine", "RoutineSection",
-        "RoutineSectionExercise", "RoutineSectionExerciseSet", "Comment", "WorkoutGroup",
+        "android_metadata", "sqlite_sequence", "Comment", "WorkoutGroup",
         "WorkoutGroupExercise", "WorkoutTime", "ExerciseGraphFavourite", "Goal", "Barbell",
-        "Plate", "MeasurementUnit", "Measurement", "MeasurementRecord", "RepMaxGridFavourite",
+        "Plate", "RepMaxGridFavourite",
     )
 
     fun read(source: TableSource): Backup {
@@ -85,6 +92,26 @@ object FitNotesBackupReader {
             )
         }
 
+        val measurementUnits = source.rows("MeasurementUnit").associate { row ->
+            row.long("_id") to row.string("short_name").orEmpty()
+        }
+        val measurementTypes = source.rows("Measurement").mapNotNull { row ->
+            val unit = measurementUnits[row.long("unit_id", 0L)]?.let { MeasurementUnit.fromSymbol(it) }
+            // Skip units we can't represent yet (kg, lb are body weight, handled elsewhere).
+            unit?.let { MeasurementType(row.long("_id"), row.string("name") ?: "", it) }
+        }
+        val typeIds = measurementTypes.map { it.id }.toSet()
+        val measurementRecords = source.rows("MeasurementRecord").mapNotNull { row ->
+            val typeId = row.long("measurement_id")
+            if (typeId !in typeIds) return@mapNotNull null
+            MeasurementRecord(
+                id = row.long("_id"),
+                typeId = typeId,
+                date = parseDate(row.string("date")),
+                value = row.double("value", 0.0),
+            )
+        }
+
         val skipped = knownTables
             .filter { it !in importedTables && it !in internalTables }
             .associateWith { source.rows(it).size }
@@ -99,7 +126,50 @@ object FitNotesBackupReader {
             bodyWeights = bodyWeights,
             workoutComments = workoutComments,
             skippedTables = skipped,
+            routines = readRoutines(source),
+            measurementTypes = measurementTypes,
+            measurementRecords = measurementRecords,
         )
+    }
+
+    /**
+     * Routines from the Routine, RoutineSection, RoutineSectionExercise and RoutineSectionExerciseSet tables.
+     * Target sets is the number of set rows; target reps is the reps of the first set.
+     */
+    private fun readRoutines(source: TableSource): List<Routine> {
+        val setsByRoutineExercise = source.rows("RoutineSectionExerciseSet")
+            .groupBy { it.long("routine_section_exercise_id") }
+        val exercisesBySection = source.rows("RoutineSectionExercise")
+            .sortedWith(compareBy({ it.long("sort_order", 0L) }, { it.long("_id") }))
+            .groupBy { it.long("routine_section_id") }
+        val sectionsByRoutine = source.rows("RoutineSection")
+            .sortedWith(compareBy({ it.long("sort_order", 0L) }, { it.long("_id") }))
+            .groupBy { it.long("routine_id") }
+
+        return source.rows("Routine").map { routine ->
+            val id = routine.long("_id")
+            Routine(
+                id = id,
+                name = routine.string("name") ?: "",
+                notes = routine.string("notes")?.takeIf { it.isNotBlank() },
+                sections = (sectionsByRoutine[id] ?: emptyList()).map { section ->
+                    val sectionId = section.long("_id")
+                    RoutineSection(
+                        id = sectionId,
+                        name = section.string("name") ?: "",
+                        exercises = (exercisesBySection[sectionId] ?: emptyList()).map { ex ->
+                            val sets = setsByRoutineExercise[ex.long("_id")] ?: emptyList()
+                            RoutineExercise(
+                                id = ex.long("_id"),
+                                exerciseId = ex.long("exercise_id"),
+                                targetSets = sets.size.coerceAtLeast(1),
+                                targetReps = sets.firstOrNull()?.long("reps", 1L)?.toInt()?.coerceAtLeast(1) ?: 1,
+                            )
+                        },
+                    )
+                },
+            )
+        }
     }
 
     /**

@@ -50,3 +50,25 @@ object TestDatabases {
         return out
     }
 }
+
+/** Adds routine and measurement tables with one row each, as FitNotes stores them. */
+fun TestDatabases.addRoutinesAndMeasurements(file: java.io.File) {
+    java.sql.DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}").use { conn ->
+        conn.createStatement().use { st ->
+            st.executeUpdate("CREATE TABLE Routine(_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, notes TEXT)")
+            st.executeUpdate("INSERT INTO Routine(_id,name,notes) VALUES (1,'Push Day',NULL)")
+            st.executeUpdate("CREATE TABLE RoutineSection(_id INTEGER PRIMARY KEY AUTOINCREMENT, routine_id INTEGER NOT NULL, name TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT '0')")
+            st.executeUpdate("INSERT INTO RoutineSection(_id,routine_id,name,sort_order) VALUES (10,1,'Main',0)")
+            st.executeUpdate("CREATE TABLE RoutineSectionExercise(_id INTEGER PRIMARY KEY AUTOINCREMENT, routine_section_id INTEGER NOT NULL, exercise_id INTEGER NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, populate_sets_type INTEGER NOT NULL DEFAULT 0)")
+            st.executeUpdate("INSERT INTO RoutineSectionExercise(_id,routine_section_id,exercise_id,sort_order) VALUES (20,10,1,0)")
+            st.executeUpdate("CREATE TABLE RoutineSectionExerciseSet(_id INTEGER PRIMARY KEY AUTOINCREMENT, routine_section_exercise_id INTEGER NOT NULL, metric_weight INTEGER NOT NULL, reps INTEGER NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, distance INTEGER NOT NULL DEFAULT 0, duration_seconds INTEGER NOT NULL DEFAULT 0, unit INTEGER NOT NULL DEFAULT 0)")
+            st.executeUpdate("INSERT INTO RoutineSectionExerciseSet(routine_section_exercise_id,metric_weight,reps,sort_order) VALUES (20,60,8,0),(20,60,8,1),(20,60,6,2)")
+            st.executeUpdate("CREATE TABLE MeasurementUnit (_id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL DEFAULT 0, long_name TEXT NOT NULL, short_name TEXT NOT NULL)")
+            st.executeUpdate("INSERT INTO MeasurementUnit(_id,type,long_name,short_name) VALUES (1,0,'',''),(2,1,'Kilograms','kgs'),(4,2,'Centimetres','cm'),(6,3,'Percent','%')")
+            st.executeUpdate("CREATE TABLE Measurement (_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit_id INTEGER NOT NULL DEFAULT 0, goal_type INTEGER NOT NULL DEFAULT 0, goal_value REAL NOT NULL DEFAULT 0, custom INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0)")
+            st.executeUpdate("INSERT INTO Measurement(_id,name,unit_id,custom,enabled) VALUES (1,'Bodyweight',2,0,1),(3,'Neck',4,0,0)")
+            st.executeUpdate("CREATE TABLE MeasurementRecord (_id INTEGER PRIMARY KEY AUTOINCREMENT, measurement_id INTEGER NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, value REAL NOT NULL, comment TEXT)")
+            st.executeUpdate("INSERT INTO MeasurementRecord(measurement_id,date,time,value) VALUES (3,'2026-12-01','08:00',38.5),(1,'2026-12-01','08:00',81.0)")
+        }
+    }
+}
