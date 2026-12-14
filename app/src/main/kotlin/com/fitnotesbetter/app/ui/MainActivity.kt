@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,9 +31,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Surface(Modifier.fillMaxSize()) { ImportScreen() }
-            }
+            FitNotesTheme { ImportScreen() }
         }
     }
 }
@@ -61,12 +58,18 @@ private fun ImportScreen() {
         }
     }
 
+    ImportContent(status = status, summary = summary, onPick = { picker.launch(arrayOf("*/*")) })
+}
+
+/** Stateless so screenshot tests can render it with sample data. */
+@Composable
+fun ImportContent(status: String, summary: Backup?, onPick: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("FitNotes Better", style = MaterialTheme.typography.headlineMedium)
-        Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Import FitNotes backup") }
+        Button(onClick = onPick) { Text("Import FitNotes backup") }
         Text(status, style = MaterialTheme.typography.bodyMedium)
         summary?.let { b ->
             Text("Categories: ${b.categories.size}")
