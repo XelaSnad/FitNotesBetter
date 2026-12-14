@@ -21,14 +21,18 @@ import java.time.LocalDate
 interface WorkoutStore {
     fun snapshot(): WorkoutLog
     fun addCategory(name: String, colourArgb: Int = 0): Category
-    fun addExercise(name: String, categoryId: Long, notes: String? = null): Exercise
+    fun addExercise(name: String, categoryId: Long, notes: String? = null, type: com.fitnotesbetter.core.model.ExerciseType = com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS): Exercise
     /** Renames, moves or annotates an exercise. Fails for unknown ids or categories. */
-    fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?)
+    /** [type] null keeps the exercise's current type. */
+    fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType? = null)
     /** Sets an exercise's notes and favourite flag without touching its name or category. */
     fun setExerciseDetails(id: Long, notes: String?, isFavourite: Boolean)
     /** Deletes an exercise and all of its sets. */
     fun deleteExercise(id: Long)
-    fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet
+    fun addSet(
+        exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int,
+        distance: Double = 0.0, durationSeconds: Int = 0,
+    ): LoggedSet
 
     /** Marks a set as done or not done. Unknown ids are ignored. */
     fun setComplete(setId: Long, complete: Boolean)
@@ -122,18 +126,18 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         return category
     }
 
-    override fun addExercise(name: String, categoryId: Long, notes: String?): Exercise {
+    override fun addExercise(name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType): Exercise {
         require(categories.any { it.id == categoryId }) { "Unknown category $categoryId" }
-        val exercise = Exercise(nextId(exercises.map { it.id }), name.trim(), categoryId, notes, isFavourite = false)
+        val exercise = Exercise(nextId(exercises.map { it.id }), name.trim(), categoryId, notes, isFavourite = false, type = type)
         exercises += exercise
         return exercise
     }
 
-    override fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?) {
+    override fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?, type: com.fitnotesbetter.core.model.ExerciseType?) {
         require(categories.any { it.id == categoryId }) { "Unknown category $categoryId" }
         val index = exercises.indexOfFirst { it.id == id }
         require(index >= 0) { "Unknown exercise $id" }
-        exercises[index] = exercises[index].copy(name = name.trim(), categoryId = categoryId, notes = notes)
+        exercises[index] = exercises[index].copy(name = name.trim(), categoryId = categoryId, notes = notes, type = type ?: exercises[index].type)
     }
 
     override fun setExerciseDetails(id: Long, notes: String?, isFavourite: Boolean) {
@@ -151,10 +155,14 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         sets = sets.map { if (it.id == setId) it.copy(isComplete = complete) else it }.toMutableList()
     }
 
-    override fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet {
+    override fun addSet(
+        exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int,
+        distance: Double, durationSeconds: Int,
+    ): LoggedSet {
         require(exercises.any { it.id == exerciseId }) { "Unknown exercise $exerciseId" }
-        require(weight >= 0 && reps >= 1) { "Weight must be >= 0 and reps >= 1" }
-        val set = LoggedSet(nextId(sets.map { it.id }), exerciseId, date, weight, unit, reps, isComplete = true, isPersonalRecord = false)
+        require(weight >= 0 && reps >= 0 && distance >= 0 && durationSeconds >= 0) { "Values must not be negative" }
+        require(reps >= 1 || distance > 0 || durationSeconds > 0) { "A set needs reps, a distance or a duration" }
+        val set = LoggedSet(nextId(sets.map { it.id }), exerciseId, date, weight, unit, reps, isComplete = true, isPersonalRecord = false, distance = distance, durationSeconds = durationSeconds)
         sets += set
         return set
     }

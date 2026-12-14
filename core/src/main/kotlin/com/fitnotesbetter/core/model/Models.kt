@@ -25,6 +25,7 @@ data class Exercise(
     val categoryId: Long,
     val notes: String?,
     val isFavourite: Boolean,
+    val type: ExerciseType = ExerciseType.WEIGHT_AND_REPS,
 )
 
 /** One logged set. Weight is in [unit]; FitNotes stores it as a bare integer per unit. */
@@ -37,6 +38,10 @@ data class LoggedSet(
     val reps: Int,
     val isComplete: Boolean,
     val isPersonalRecord: Boolean,
+    /** Distance as FitNotes stores it. The unit is not verified yet, so it is kept as is. */
+    val distance: Double = 0.0,
+    /** Duration in seconds. Zero for sets without a time. */
+    val durationSeconds: Int = 0,
 )
 
 data class BodyWeightEntry(
