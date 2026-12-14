@@ -178,6 +178,33 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         dao.deleteGoal(id)
     }
 
+    override fun addBarbell(weight: Double, unit: WeightUnit): com.fitnotesbetter.core.equipment.Barbell {
+        require(weight > 0) { "Bar weight must be above 0" }
+        val bar = com.fitnotesbetter.core.equipment.Barbell(nextId(dao.barbells().map { it.id }), weight, unit)
+        dao.insertBarbell(BarbellEntity(bar.id, bar.weight, unit.symbol, bar.exerciseId))
+        return bar
+    }
+
+    override fun deleteBarbell(id: Long) {
+        dao.deleteBarbell(id)
+    }
+
+    override fun addPlate(weight: Double, unit: WeightUnit, count: Int): com.fitnotesbetter.core.equipment.Plate {
+        require(weight > 0 && count >= 0) { "Plate needs a weight above 0 and a count of 0 or more" }
+        val existing = dao.plates()
+        val plate = com.fitnotesbetter.core.equipment.Plate(nextId(existing.map { it.id }), weight, unit, count, enabled = true)
+        dao.insertPlate(PlateEntity(plate.id, weight, unit.symbol, count, enabled = true, colourArgb = 0, widthRatio = 1.0, heightRatio = 1.0))
+        return plate
+    }
+
+    override fun setPlateEnabled(id: Long, enabled: Boolean) {
+        dao.updatePlateEnabled(id, enabled)
+    }
+
+    override fun deletePlate(id: Long) {
+        dao.deletePlate(id)
+    }
+
     override fun setComplete(setId: Long, complete: Boolean) {
         dao.updateSetComplete(setId, complete)
     }

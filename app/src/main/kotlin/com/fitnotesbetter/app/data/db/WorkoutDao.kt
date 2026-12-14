@@ -116,6 +116,15 @@ interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insertGoal(entity: GoalEntity)
 
+    @Query("DELETE FROM barbells WHERE id = :id")
+    fun deleteBarbell(id: Long)
+
+    @Query("DELETE FROM plates WHERE id = :id")
+    fun deletePlate(id: Long)
+
+    @Query("UPDATE plates SET enabled = :enabled WHERE id = :id")
+    fun updatePlateEnabled(id: Long, enabled: Boolean)
+
     @Query("DELETE FROM goals WHERE id = :id")
     fun deleteGoal(id: Long)
 

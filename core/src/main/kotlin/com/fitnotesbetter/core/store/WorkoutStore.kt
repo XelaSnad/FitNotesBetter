@@ -42,6 +42,12 @@ interface WorkoutStore {
 
     /** Removes a goal. Unknown ids are ignored. */
     fun deleteGoal(id: Long)
+
+    fun addBarbell(weight: Double, unit: WeightUnit): com.fitnotesbetter.core.equipment.Barbell
+    fun deleteBarbell(id: Long)
+    fun addPlate(weight: Double, unit: WeightUnit, count: Int): com.fitnotesbetter.core.equipment.Plate
+    fun setPlateEnabled(id: Long, enabled: Boolean)
+    fun deletePlate(id: Long)
     fun addBodyWeight(date: LocalDate, weight: Double, bodyFatPercent: Double, comment: String?): BodyWeightEntry
     fun addRoutine(name: String, notes: String? = null): Routine
     fun addRoutineSection(routineId: Long, name: String): RoutineSection
@@ -171,6 +177,32 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
 
     override fun deleteGoal(id: Long) {
         goals.removeAll { it.id == id }
+    }
+
+    override fun addBarbell(weight: Double, unit: WeightUnit): com.fitnotesbetter.core.equipment.Barbell {
+        require(weight > 0) { "Bar weight must be above 0" }
+        val bar = com.fitnotesbetter.core.equipment.Barbell(nextId(barbells.map { it.id }), weight, unit)
+        barbells += bar
+        return bar
+    }
+
+    override fun deleteBarbell(id: Long) {
+        barbells.removeAll { it.id == id }
+    }
+
+    override fun addPlate(weight: Double, unit: WeightUnit, count: Int): com.fitnotesbetter.core.equipment.Plate {
+        require(weight > 0 && count >= 0) { "Plate needs a weight above 0 and a count of 0 or more" }
+        val plate = com.fitnotesbetter.core.equipment.Plate(nextId(plates.map { it.id }), weight, unit, count, enabled = true)
+        plates += plate
+        return plate
+    }
+
+    override fun setPlateEnabled(id: Long, enabled: Boolean) {
+        plates = plates.map { if (it.id == id) it.copy(enabled = enabled) else it }.toMutableList()
+    }
+
+    override fun deletePlate(id: Long) {
+        plates.removeAll { it.id == id }
     }
 
     override fun setComplete(setId: Long, complete: Boolean) {
