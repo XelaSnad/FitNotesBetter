@@ -32,6 +32,10 @@ data class Plate(
 object Equipment {
     private const val KG_PER_LB = 0.45359237
 
+    /** Converts [weight] from [from] to [to]. Same units return the value unchanged. */
+    fun convert(weight: Double, from: WeightUnit, to: WeightUnit): Double =
+        if (from == to) weight else if (to == WeightUnit.KG) toKg(weight, from) else toKg(weight, from) / KG_PER_LB
+
     fun toKg(weight: Double, unit: WeightUnit): Double = when (unit) {
         WeightUnit.KG -> weight
         WeightUnit.LB -> weight * KG_PER_LB
