@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.fitnotesbetter.core.analysis.WorkoutAnalysis
 import com.fitnotesbetter.core.model.WorkoutLog
+import com.fitnotesbetter.core.progress.Progress
 import java.time.LocalDate
 
 /**
@@ -28,6 +29,7 @@ import java.time.LocalDate
 @Composable
 fun BreakdownContent(log: WorkoutLog, today: LocalDate, onBack: () -> Unit) {
     var windowDays by remember { mutableStateOf(30) }
+    var graphCategoryId by remember { mutableStateOf(log.categories.firstOrNull()?.id) }
     val from = today.minusDays(windowDays.toLong() - 1)
     val volumes = WorkoutAnalysis.volumeByCategory(log, from, today)
     val total = volumes.values.sum()
@@ -53,6 +55,18 @@ fun BreakdownContent(log: WorkoutLog, today: LocalDate, onBack: () -> Unit) {
                 Text("$name: ${WorkoutAnalysis.formatWeight(volume)} kg total (${(share * 100).toInt()}%)")
                 LinearProgressIndicator(progress = { share.toFloat() }, modifier = Modifier.fillMaxWidth())
             }
+        }
+        val graphCategory = log.categories.firstOrNull { it.id == graphCategoryId }
+        if (graphCategory != null) {
+            Text("Weekly volume: ${graphCategory.name}", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                log.categories.forEach { c ->
+                    OutlinedButton(onClick = { graphCategoryId = c.id }) {
+                        Text(if (c.id == graphCategory.id) "[${c.name}]" else c.name)
+                    }
+                }
+            }
+            LineChart(Progress.weeklyVolumeForCategory(log, graphCategory.id, today, weeks = 8))
         }
         OutlinedButton(onClick = onBack) { Text("Back to log") }
     }
