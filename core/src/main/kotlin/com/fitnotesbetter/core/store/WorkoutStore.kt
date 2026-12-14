@@ -6,6 +6,9 @@ import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.LoggedSet
 import com.fitnotesbetter.core.model.WeightUnit
 import com.fitnotesbetter.core.model.WorkoutLog
+import com.fitnotesbetter.core.routine.Routine
+import com.fitnotesbetter.core.routine.RoutineExercise
+import com.fitnotesbetter.core.routine.RoutineSection
 import java.time.LocalDate
 
 /**
@@ -22,7 +25,11 @@ interface WorkoutStore {
     fun deleteExercise(id: Long)
     fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet
     fun addBodyWeight(date: LocalDate, weight: Double, bodyFatPercent: Double, comment: String?): BodyWeightEntry
-    /** Replaces every category, exercise, set and body weight. Used after a backup import. */
+    fun addRoutine(name: String, notes: String? = null): Routine
+    fun addRoutineSection(routineId: Long, name: String): RoutineSection
+    fun addRoutineExercise(sectionId: Long, exerciseId: Long, targetSets: Int, targetReps: Int): RoutineExercise
+    fun deleteRoutine(id: Long)
+    /** Replaces every category, exercise, set, body weight and routine. Used after a backup import. */
     fun replaceAll(log: WorkoutLog)
 }
 
@@ -32,8 +39,49 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
     private var exercises = initial.exercises.toMutableList()
     private var sets = initial.sets.toMutableList()
     private var bodyWeights = initial.bodyWeights.toMutableList()
+    private var routines = initial.routines.toMutableList()
 
-    override fun snapshot(): WorkoutLog = WorkoutLog(categories.toList(), exercises.toList(), sets.toList(), bodyWeights.toList())
+    override fun snapshot(): WorkoutLog =
+        WorkoutLog(categories.toList(), exercises.toList(), sets.toList(), bodyWeights.toList(), routines.toList())
+
+    override fun addRoutine(name: String, notes: String?): Routine {
+        require(name.isNotBlank()) { "Routine name is empty" }
+        val routine = Routine(nextId(routines.map { it.id }), name.trim(), notes, emptyList())
+        routines += routine
+        return routine
+    }
+
+    override fun addRoutineSection(routineId: Long, name: String): RoutineSection {
+        val index = routines.indexOfFirst { it.id == routineId }
+        require(index >= 0) { "Unknown routine $routineId" }
+        val routine = routines[index]
+        val section = RoutineSection(nextId(routines.flatMap { r -> r.sections.map { it.id } }), name.trim(), emptyList())
+        routines[index] = routine.copy(sections = routine.sections + section)
+        return section
+    }
+
+    override fun addRoutineExercise(sectionId: Long, exerciseId: Long, targetSets: Int, targetReps: Int): RoutineExercise {
+        require(exercises.any { it.id == exerciseId }) { "Unknown exercise $exerciseId" }
+        require(targetSets >= 1 && targetReps >= 1) { "Sets and reps must be at least 1" }
+        for ((ri, routine) in routines.withIndex()) {
+            val si = routine.sections.indexOfFirst { it.id == sectionId }
+            if (si >= 0) {
+                val section = routine.sections[si]
+                val item = RoutineExercise(
+                    nextId(routines.flatMap { r -> r.sections.flatMap { s -> s.exercises.map { it.id } } }),
+                    exerciseId, targetSets, targetReps,
+                )
+                val newSection = section.copy(exercises = section.exercises + item)
+                routines[ri] = routine.copy(sections = routine.sections.toMutableList().also { it[si] = newSection })
+                return item
+            }
+        }
+        throw IllegalArgumentException("Unknown section $sectionId")
+    }
+
+    override fun deleteRoutine(id: Long) {
+        routines.removeAll { it.id == id }
+    }
 
     override fun addCategory(name: String, colourArgb: Int): Category {
         val category = Category(nextId(categories.map { it.id }), name.trim(), colourArgb, categories.size)
@@ -80,6 +128,7 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         exercises = log.exercises.toMutableList()
         sets = log.sets.toMutableList()
         bodyWeights = log.bodyWeights.toMutableList()
+        routines = log.routines.toMutableList()
     }
 
     private fun nextId(existing: List<Long>): Long = (existing.maxOrNull() ?: 0L) + 1L

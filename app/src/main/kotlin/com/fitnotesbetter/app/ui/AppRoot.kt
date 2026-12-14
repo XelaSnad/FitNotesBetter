@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -99,6 +99,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     OutlinedButton(onClick = { destination = Destination.BodyWeight }) { Text("Body") }
                     OutlinedButton(onClick = { destination = Destination.Calendar }) { Text("Calendar") }
                     OutlinedButton(onClick = { destination = Destination.Settings }) { Text("Settings") }
+                    OutlinedButton(onClick = { destination = Destination.Routines }) { Text("Routines") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -136,6 +137,28 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 firstDayOfWeek = settings.firstDayOfWeek,
                 onPrevious = { month = month.minusMonths(1) },
                 onNext = { month = month.plusMonths(1) },
+                onBack = { destination = Destination.Log },
+            )
+        }
+
+        Destination.Routines -> {
+            RoutinesContent(
+                log = log,
+                onAddRoutine = { name ->
+                    scope.launch { withContext(Dispatchers.IO) { store.addRoutine(name) }; reload() }
+                },
+                onAddSection = { routineId, name ->
+                    scope.launch { withContext(Dispatchers.IO) { store.addRoutineSection(routineId, name) }; reload() }
+                },
+                onAddExercise = { sectionId, exerciseId ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addRoutineExercise(sectionId, exerciseId, targetSets = 3, targetReps = 8) }
+                        reload()
+                    }
+                },
+                onDelete = { routineId ->
+                    scope.launch { withContext(Dispatchers.IO) { store.deleteRoutine(routineId) }; reload() }
+                },
                 onBack = { destination = Destination.Log },
             )
         }

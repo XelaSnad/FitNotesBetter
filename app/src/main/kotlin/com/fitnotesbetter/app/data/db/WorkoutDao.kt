@@ -35,6 +35,49 @@ interface WorkoutDao {
     @Query("DELETE FROM body_weights")
     fun deleteBodyWeights()
 
+    @Query("SELECT * FROM routines ORDER BY id")
+    fun routines(): List<RoutineEntity>
+
+    @Query("SELECT * FROM routine_sections ORDER BY id")
+    fun routineSections(): List<RoutineSectionEntity>
+
+    @Query("SELECT * FROM routine_exercises ORDER BY id")
+    fun routineExercises(): List<RoutineExerciseEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    fun insertRoutine(entity: RoutineEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    fun insertRoutineSection(entity: RoutineSectionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    fun insertRoutineExercise(entity: RoutineExerciseEntity)
+
+    @Query("DELETE FROM routine_exercises WHERE sectionId IN (SELECT id FROM routine_sections WHERE routineId = :routineId)")
+    fun deleteRoutineExercisesFor(routineId: Long)
+
+    @Query("DELETE FROM routine_sections WHERE routineId = :routineId")
+    fun deleteRoutineSectionsFor(routineId: Long)
+
+    @Query("DELETE FROM routines WHERE id = :routineId")
+    fun deleteRoutineRow(routineId: Long)
+
+    @Query("DELETE FROM routine_exercises")
+    fun deleteAllRoutineExercises()
+
+    @Query("DELETE FROM routine_sections")
+    fun deleteAllRoutineSections()
+
+    @Query("DELETE FROM routines")
+    fun deleteAllRoutines()
+
+    @Transaction
+    fun deleteRoutineCascade(routineId: Long) {
+        deleteRoutineExercisesFor(routineId)
+        deleteRoutineSectionsFor(routineId)
+        deleteRoutineRow(routineId)
+    }
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertCategory(entity: CategoryEntity)
 
@@ -65,8 +108,15 @@ interface WorkoutDao {
         exercises: List<ExerciseEntity>,
         sets: List<SetEntity>,
         bodyWeights: List<BodyWeightEntity>,
+        routines: List<RoutineEntity>,
+        routineSections: List<RoutineSectionEntity>,
+        routineExercises: List<RoutineExerciseEntity>,
     ) {
         deleteSets(); deleteExercises(); deleteCategories(); deleteBodyWeights()
+        deleteAllRoutineExercises(); deleteAllRoutineSections(); deleteAllRoutines()
+        routines.forEach { insertRoutine(it) }
+        routineSections.forEach { insertRoutineSection(it) }
+        routineExercises.forEach { insertRoutineExercise(it) }
         categories.forEach { insertCategory(it) }
         exercises.forEach { insertExercise(it) }
         sets.forEach { insertSet(it) }

@@ -41,3 +41,26 @@ data class BodyWeightEntity(
     val bodyFatPercent: Double,
     val comment: String?,
 )
+
+@Entity(tableName = "routines")
+data class RoutineEntity(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val notes: String?,
+)
+
+@Entity(tableName = "routine_sections")
+data class RoutineSectionEntity(
+    @PrimaryKey val id: Long,
+    val routineId: Long,
+    val name: String,
+)
+
+@Entity(tableName = "routine_exercises")
+data class RoutineExerciseEntity(
+    @PrimaryKey val id: Long,
+    val sectionId: Long,
+    val exerciseId: Long,
+    val targetSets: Int,
+    val targetReps: Int,
+)
