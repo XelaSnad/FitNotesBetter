@@ -3,6 +3,7 @@ package com.fitnotesbetter.app.ui
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,7 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -90,10 +91,24 @@ fun AppRoot(store: WorkoutStore) {
             val names = log.exercises.associate { it.id to it.name }
             Column {
                 HomeLogContent(days = days, exerciseNames = names, onAddSet = { destination = Destination.PickExercise })
-                OutlinedButton(onClick = { destination = Destination.Import }, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text("Import backup")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                    OutlinedButton(onClick = { destination = Destination.Exercises }) { Text("Exercises") }
+                    OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
+        }
+
+        Destination.Exercises -> {
+            ExercisesContent(
+                log = log,
+                onAdd = { name, categoryId ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addExercise(name, categoryId) }
+                        reload()
+                    }
+                },
+                onBack = { destination = Destination.Log },
+            )
         }
 
         Destination.PickExercise -> {
