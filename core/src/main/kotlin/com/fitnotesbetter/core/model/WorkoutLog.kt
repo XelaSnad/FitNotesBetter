@@ -14,9 +14,10 @@ data class WorkoutLog(
     val measurementRecords: List<com.fitnotesbetter.core.measure.MeasurementRecord> = emptyList(),
     val barbells: List<com.fitnotesbetter.core.equipment.Barbell> = emptyList(),
     val plates: List<com.fitnotesbetter.core.equipment.Plate> = emptyList(),
+    val goals: List<com.fitnotesbetter.core.goal.Goal> = emptyList(),
 )
 
 /** Keeps the workout part of a backup. Body weight and comments are not part of the log. */
 fun Backup.toWorkoutLog(): WorkoutLog = WorkoutLog(
-    categories, exercises, sets, bodyWeights, routines, measurementTypes, measurementRecords, barbells, plates,
+    categories, exercises, sets, bodyWeights, routines, measurementTypes, measurementRecords, barbells, plates, goals,
 )
