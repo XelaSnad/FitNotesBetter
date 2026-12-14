@@ -147,6 +147,9 @@ interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insertSet(entity: SetEntity)
 
+    @Query("UPDATE exercises SET weightUnit = :unit WHERE id = :id")
+    fun updateExerciseWeightUnit(id: Long, unit: String?)
+
     @Query("UPDATE exercises SET type = :type WHERE id = :id")
     fun updateExerciseType(id: Long, type: String)
 

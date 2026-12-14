@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.fitnotesbetter.core.model.ExerciseType
+import com.fitnotesbetter.core.model.WeightUnit
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,8 +36,8 @@ import com.fitnotesbetter.core.model.WorkoutLog
 @Composable
 fun ExercisesContent(
     log: WorkoutLog,
-    onAdd: (name: String, categoryId: Long, type: ExerciseType) -> Unit,
-    onUpdate: (id: Long, name: String, categoryId: Long, type: ExerciseType) -> Unit = { _, _, _, _ -> },
+    onAdd: (name: String, categoryId: Long, type: ExerciseType, weightUnit: WeightUnit?) -> Unit,
+    onUpdate: (id: Long, name: String, categoryId: Long, type: ExerciseType, weightUnit: WeightUnit?) -> Unit = { _, _, _, _, _ -> },
     onDelete: (id: Long) -> Unit = {},
     onHistory: (exerciseId: Long) -> Unit = {},
     onBack: () -> Unit,
@@ -45,11 +46,13 @@ fun ExercisesContent(
     var name by remember { mutableStateOf("") }
     var categoryId by remember { mutableStateOf(log.categories.firstOrNull()?.id ?: -1L) }
     var type by remember { mutableStateOf(ExerciseType.WEIGHT_AND_REPS) }
+    var weightUnit by remember { mutableStateOf<WeightUnit?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<Exercise?>(null) }
     var editName by remember { mutableStateOf("") }
     var editCategoryId by remember { mutableStateOf(-1L) }
     var editType by remember { mutableStateOf(ExerciseType.WEIGHT_AND_REPS) }
+    var editWeightUnit by remember { mutableStateOf<WeightUnit?>(null) }
     var editError by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -67,10 +70,11 @@ fun ExercisesContent(
             )
             CategoryChips(log, categoryId) { categoryId = it }
             TypeChips(type) { type = it }
+            UnitChips(weightUnit) { weightUnit = it }
             Button(onClick = {
                 error = ExerciseCatalog.validateNewExerciseName(name, categoryId, log)
                 if (error == null) {
-                    onAdd(name.trim(), categoryId, type)
+                    onAdd(name.trim(), categoryId, type, weightUnit)
                     name = ""
                 }
             }) { Text("Add exercise") }
@@ -89,12 +93,13 @@ fun ExercisesContent(
                 )
                 CategoryChips(log, editCategoryId) { editCategoryId = it }
                 TypeChips(editType) { editType = it }
+                UnitChips(editWeightUnit) { editWeightUnit = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         val others = log.copy(exercises = log.exercises.filter { it.id != exercise.id })
                         editError = ExerciseCatalog.validateNewExerciseName(editName, editCategoryId, others)
                         if (editError == null) {
-                            onUpdate(exercise.id, editName.trim(), editCategoryId, editType)
+                            onUpdate(exercise.id, editName.trim(), editCategoryId, editType, editWeightUnit)
                             editing = null
                         }
                     }) { Text("Save") }
@@ -116,6 +121,7 @@ fun ExercisesContent(
                             editName = exercise.name
                             editCategoryId = exercise.categoryId
                             editType = exercise.type
+                            editWeightUnit = exercise.weightUnit
                             editError = null
                         },
                     )
@@ -124,6 +130,21 @@ fun ExercisesContent(
         }
 
         OutlinedButton(onClick = onBack) { Text("Back to log") }
+    }
+}
+
+/** Default (the app's unit), kg or lb for one exercise. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun UnitChips(selected: WeightUnit?, onSelect: (WeightUnit?) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        (listOf<Pair<WeightUnit?, String>>(null to "Default unit") + WeightUnit.entries.map { it to it.symbol }).forEach { (unit, label) ->
+            if (unit == selected) {
+                Button(onClick = {}) { Text(label) }
+            } else {
+                OutlinedButton(onClick = { onSelect(unit) }) { Text(label) }
+            }
+        }
     }
 }
 

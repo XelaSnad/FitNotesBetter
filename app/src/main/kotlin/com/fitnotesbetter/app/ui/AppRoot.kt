@@ -217,15 +217,18 @@ fun AppRoot(
         Destination.Exercises -> {
             ExercisesContent(
                 log = log,
-                onAdd = { name, categoryId, type ->
+                onAdd = { name, categoryId, type, weightUnit ->
                     scope.launch {
-                        withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type) }
+                        withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type, weightUnit = weightUnit) }
                         reload()
                     }
                 },
-                onUpdate = { id, name, categoryId, type ->
+                onUpdate = { id, name, categoryId, type, weightUnit ->
                     scope.launch {
-                        withContext(Dispatchers.IO) { store.updateExercise(id, name, categoryId, notes = null, type = type) }
+                        withContext(Dispatchers.IO) {
+                            store.updateExercise(id, name, categoryId, notes = null, type = type)
+                            store.setExerciseWeightUnit(id, weightUnit)
+                        }
                         reload()
                     }
                 },
@@ -473,20 +476,20 @@ fun AppRoot(
             } else {
                 SetEntryContent(
                     exerciseName = exercise.name,
-                    unit = settings.weightUnit,
+                    unit = exercise.weightUnit ?: settings.weightUnit,
                     type = exercise.type,
                     initialWeight = suggestedWeight?.let { com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(it) } ?: "",
                     previousSet = log.sets.filter { it.exerciseId == exercise.id && exercise.type.usesWeight && exercise.type.usesReps }
                         .maxWithOrNull(compareBy<com.fitnotesbetter.core.model.LoggedSet> { it.date }.thenBy { it.id })
                         ?.let { last ->
-                            val w = com.fitnotesbetter.core.equipment.Equipment.convert(last.weight, last.unit, settings.weightUnit)
+                            val w = com.fitnotesbetter.core.equipment.Equipment.convert(last.weight, last.unit, exercise.weightUnit ?: settings.weightUnit)
                             com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(w) to last.reps.toString()
                         },
                     onSave = { valid ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 store.addSet(
-                                    exercise.id, LocalDate.now(), valid.weight, settings.weightUnit, valid.reps,
+                                    exercise.id, LocalDate.now(), valid.weight, exercise.weightUnit ?: settings.weightUnit, valid.reps,
                                     valid.distance, valid.durationSeconds,
                                 )
                             }
