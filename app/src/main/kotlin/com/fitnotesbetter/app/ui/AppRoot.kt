@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -53,6 +53,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
     var chosenExercise by remember { mutableStateOf<Exercise?>(null) }
     var settings by remember { mutableStateOf(settingsStore.load()) }
     var month by remember { mutableStateOf(java.time.YearMonth.now()) }
+    var analysisExerciseId by remember { mutableStateOf<Long?>(null) }
 
     suspend fun reload() {
         log = withContext(Dispatchers.IO) { store.snapshot() }
@@ -100,6 +101,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     OutlinedButton(onClick = { destination = Destination.Calendar }) { Text("Calendar") }
                     OutlinedButton(onClick = { destination = Destination.Settings }) { Text("Settings") }
                     OutlinedButton(onClick = { destination = Destination.Routines }) { Text("Routines") }
+                    OutlinedButton(onClick = { destination = Destination.Analysis }) { Text("Analysis") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -137,6 +139,15 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 firstDayOfWeek = settings.firstDayOfWeek,
                 onPrevious = { month = month.minusMonths(1) },
                 onNext = { month = month.plusMonths(1) },
+                onBack = { destination = Destination.Log },
+            )
+        }
+
+        Destination.Analysis -> {
+            AnalysisContent(
+                log = log,
+                selectedExerciseId = analysisExerciseId,
+                onSelect = { analysisExerciseId = it },
                 onBack = { destination = Destination.Log },
             )
         }
