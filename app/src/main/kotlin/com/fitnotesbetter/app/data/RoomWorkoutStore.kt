@@ -158,6 +158,10 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         return exercise
     }
 
+    override fun setComplete(setId: Long, complete: Boolean) {
+        dao.updateSetComplete(setId, complete)
+    }
+
     override fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet {
         require(dao.exercises().any { it.id == exerciseId }) { "Unknown exercise $exerciseId" }
         require(weight >= 0 && reps >= 1) { "Weight must be >= 0 and reps >= 1" }

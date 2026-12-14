@@ -29,6 +29,9 @@ interface WorkoutStore {
     /** Deletes an exercise and all of its sets. */
     fun deleteExercise(id: Long)
     fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet
+
+    /** Marks a set as done or not done. Unknown ids are ignored. */
+    fun setComplete(setId: Long, complete: Boolean)
     fun addBodyWeight(date: LocalDate, weight: Double, bodyFatPercent: Double, comment: String?): BodyWeightEntry
     fun addRoutine(name: String, notes: String? = null): Routine
     fun addRoutineSection(routineId: Long, name: String): RoutineSection
@@ -142,6 +145,10 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
     override fun deleteExercise(id: Long) {
         exercises.removeAll { it.id == id }
         sets.removeAll { it.exerciseId == id }
+    }
+
+    override fun setComplete(setId: Long, complete: Boolean) {
+        sets = sets.map { if (it.id == setId) it.copy(isComplete = complete) else it }.toMutableList()
     }
 
     override fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet {

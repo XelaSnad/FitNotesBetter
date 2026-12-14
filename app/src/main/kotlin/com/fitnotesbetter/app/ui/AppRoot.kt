@@ -180,7 +180,17 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
             val days = WorkoutAnalysis.workoutsByDate(log)
             val names = log.exercises.associate { it.id to it.name }
             Column {
-                HomeLogContent(days = days, exerciseNames = names, onAddSet = { destination = Destination.PickExercise })
+                HomeLogContent(
+                    days = days,
+                    exerciseNames = names,
+                    onAddSet = { destination = Destination.PickExercise },
+                    onToggleComplete = { setId, complete ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.setComplete(setId, complete) }
+                            reload()
+                        }
+                    },
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { destination = Destination.Exercises }) { Text("Exercises") }
                     OutlinedButton(onClick = { destination = Destination.BodyWeight }) { Text("Body") }
