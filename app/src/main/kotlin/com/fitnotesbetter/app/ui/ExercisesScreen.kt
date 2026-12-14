@@ -35,8 +35,10 @@ fun ExercisesContent(
     onAdd: (name: String, categoryId: Long) -> Unit,
     onUpdate: (id: Long, name: String, categoryId: Long) -> Unit = { _, _, _ -> },
     onDelete: (id: Long) -> Unit = {},
+    onHistory: (exerciseId: Long) -> Unit = {},
     onBack: () -> Unit,
 ) {
+    val historyOpen = onHistory
     var name by remember { mutableStateOf("") }
     var categoryId by remember { mutableStateOf(log.categories.firstOrNull()?.id ?: -1L) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -91,6 +93,7 @@ fun ExercisesContent(
                     }) { Text("Save") }
                     OutlinedButton(onClick = { onDelete(exercise.id); editing = null }) { Text("Delete") }
                     OutlinedButton(onClick = { editing = null }) { Text("Close") }
+                    OutlinedButton(onClick = { historyOpen(exercise.id) }) { Text("History") }
                 }
             }
         }

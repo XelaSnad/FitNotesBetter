@@ -93,6 +93,11 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         dao.updateExercise(id, name.trim(), categoryId, notes)
     }
 
+    override fun setExerciseDetails(id: Long, notes: String?, isFavourite: Boolean) {
+        require(dao.exercises().any { it.id == id }) { "Unknown exercise $id" }
+        dao.updateExerciseDetails(id, notes?.trim()?.takeIf { it.isNotEmpty() }, isFavourite)
+    }
+
     override fun deleteExercise(id: Long) = dao.deleteExerciseWithSets(id)
 
     override fun addBodyWeight(date: LocalDate, weight: Double, bodyFatPercent: Double, comment: String?): BodyWeightEntry {

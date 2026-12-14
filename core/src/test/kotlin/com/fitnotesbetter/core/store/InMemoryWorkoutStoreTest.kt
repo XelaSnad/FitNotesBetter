@@ -120,3 +120,19 @@ class InMemoryWorkoutStoreRoutineTest {
         assertEquals(listOf("B"), store.snapshot().routines.map { it.name })
     }
 }
+
+class InMemoryWorkoutStoreDetailsTest {
+    @Test
+    fun setsNotesAndFavouriteWithoutChangingName() {
+        val store = InMemoryWorkoutStore()
+        val c = store.addCategory("Back")
+        val row = store.addExercise("Row", c.id)
+        store.setExerciseDetails(row.id, "  Elbows in  ", true)
+        val saved = store.snapshot().exercises.single()
+        assertEquals("Row", saved.name)
+        assertEquals("Elbows in", saved.notes)
+        assertEquals(true, saved.isFavourite)
+        store.setExerciseDetails(row.id, "   ", false)
+        assertEquals(null, store.snapshot().exercises.single().notes)
+    }
+}

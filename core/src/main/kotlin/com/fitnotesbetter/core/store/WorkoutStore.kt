@@ -21,6 +21,8 @@ interface WorkoutStore {
     fun addExercise(name: String, categoryId: Long, notes: String? = null): Exercise
     /** Renames, moves or annotates an exercise. Fails for unknown ids or categories. */
     fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?)
+    /** Sets an exercise's notes and favourite flag without touching its name or category. */
+    fun setExerciseDetails(id: Long, notes: String?, isFavourite: Boolean)
     /** Deletes an exercise and all of its sets. */
     fun deleteExercise(id: Long)
     fun addSet(exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int): LoggedSet
@@ -101,6 +103,12 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         val index = exercises.indexOfFirst { it.id == id }
         require(index >= 0) { "Unknown exercise $id" }
         exercises[index] = exercises[index].copy(name = name.trim(), categoryId = categoryId, notes = notes)
+    }
+
+    override fun setExerciseDetails(id: Long, notes: String?, isFavourite: Boolean) {
+        val index = exercises.indexOfFirst { it.id == id }
+        require(index >= 0) { "Unknown exercise $id" }
+        exercises[index] = exercises[index].copy(notes = notes?.trim()?.takeIf { it.isNotEmpty() }, isFavourite = isFavourite)
     }
 
     override fun deleteExercise(id: Long) {
