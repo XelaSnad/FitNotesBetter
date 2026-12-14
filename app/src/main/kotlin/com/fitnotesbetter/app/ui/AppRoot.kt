@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -56,6 +56,8 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
     var month by remember { mutableStateOf(java.time.YearMonth.now()) }
     var analysisExerciseId by remember { mutableStateOf<Long?>(null) }
     var historyExerciseId by remember { mutableStateOf<Long?>(null) }
+    var startRoutineId by remember { mutableStateOf<Long?>(null) }
+    var suggestedWeight by remember { mutableStateOf<Double?>(null) }
     var restTimer by remember { mutableStateOf<com.fitnotesbetter.core.rest.RestTimer?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
@@ -186,6 +188,25 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
             }
         }
 
+        Destination.StartWorkout -> {
+            val routine = log.routines.firstOrNull { it.id == startRoutineId }
+            if (routine == null) {
+                destination = Destination.Routines
+            } else {
+                StartWorkoutContent(
+                    routine = routine,
+                    plan = com.fitnotesbetter.core.routine.RoutinePlanner.plan(routine, log),
+                    exerciseNames = log.exercises.associate { it.id to it.name },
+                    onPick = { p ->
+                        chosenExercise = log.exercises.firstOrNull { it.id == p.exerciseId }
+                        suggestedWeight = p.suggestedWeight
+                        destination = Destination.EnterSet
+                    },
+                    onBack = { destination = Destination.Routines },
+                )
+            }
+        }
+
         Destination.Calculators -> {
             val timer = restTimer
             CalculatorsContent(
@@ -243,6 +264,10 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                         reload()
                     }
                 },
+                onStart = { routineId ->
+                    startRoutineId = routineId
+                    destination = Destination.StartWorkout
+                },
                 onDelete = { routineId ->
                     scope.launch { withContext(Dispatchers.IO) { store.deleteRoutine(routineId) }; reload() }
                 },
@@ -277,7 +302,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
         Destination.PickExercise -> {
             ExercisePickerContent(
                 exercises = log.exercises,
-                onPick = { chosenExercise = it; destination = Destination.EnterSet },
+                onPick = { chosenExercise = it; suggestedWeight = null; destination = Destination.EnterSet },
                 onCancel = { destination = Destination.Log },
             )
         }
@@ -290,6 +315,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 SetEntryContent(
                     exerciseName = exercise.name,
                     unit = settings.weightUnit,
+                    initialWeight = suggestedWeight?.let { com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(it) } ?: "",
                     onSave = { valid ->
                         scope.launch {
                             withContext(Dispatchers.IO) {

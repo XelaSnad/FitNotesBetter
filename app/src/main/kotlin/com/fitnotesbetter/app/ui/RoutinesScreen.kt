@@ -35,6 +35,7 @@ fun RoutinesContent(
     onAddSection: (routineId: Long, name: String) -> Unit,
     onAddExercise: (sectionId: Long, exerciseId: Long) -> Unit,
     onDelete: (routineId: Long) -> Unit,
+    onStart: (routineId: Long) -> Unit = {},
     onBack: () -> Unit,
 ) {
     var newName by remember { mutableStateOf("") }
@@ -71,6 +72,7 @@ fun RoutinesContent(
                 onToggleOpen = { openRoutineId = if (openRoutineId == routine.id) null else routine.id },
                 onTogglePlan = { planRoutineId = if (planRoutineId == routine.id) null else routine.id },
                 onDelete = { onDelete(routine.id) },
+                onStart = { onStart(routine.id) },
                 newSectionName = newSectionName,
                 onSectionNameChange = { newSectionName = it },
                 onAddSection = {
@@ -95,6 +97,7 @@ private fun RoutineCard(
     onToggleOpen: () -> Unit,
     onTogglePlan: () -> Unit,
     onDelete: () -> Unit,
+    onStart: () -> Unit,
     newSectionName: String,
     onSectionNameChange: (String) -> Unit,
     onAddSection: () -> Unit,
@@ -108,6 +111,7 @@ private fun RoutineCard(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = onToggleOpen) { Text(if (isOpen) "Close" else "Edit") }
             OutlinedButton(onClick = onTogglePlan) { Text(if (showPlan) "Hide plan" else "Plan today") }
+            Button(onClick = onStart) { Text("Start") }
             OutlinedButton(onClick = onDelete) { Text("Delete") }
         }
         if (showPlan) {
