@@ -37,3 +37,15 @@ Test fixtures are synthetic, built in code. No real backup or export is committe
 - Confirm the weight unit mapping for `training_log.unit` (currently 0 follows the global setting; 2 and 3 are read as kg and lb).
 - Confirm the exact CSV header of the official FitNotes export, if import from that format is needed.
 - Port the reader to the Android app via `android.database.sqlite` (the `TableSource` interface is the seam).
+
+## Android app (`:app`)
+
+Compose UI, minimum SDK 26. The screen imports a backup and shows counts and skipped tables.
+`AndroidSqliteSource` reads the file through `android.database.sqlite`.
+
+Status: source only. This container has no Android SDK, and `dl.google.com` is blocked here, so the
+app has **not been compiled or run**. The first verification step is `gradle -PincludeApp :app:assembleDebug`
+on a machine with the SDK, then a screenshot on an emulator.
+
+Known issue: `core` still depends on `sqlite-jdbc` for `SqliteFileSource`, which is JVM-only. Before
+release, move that class into a JVM-only module so the APK doesn't ship the JDBC driver.
