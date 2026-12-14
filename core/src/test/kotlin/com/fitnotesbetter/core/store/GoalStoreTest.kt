@@ -29,6 +29,21 @@ class GoalStoreTest {
     }
 
     @Test
+    fun updateGoalKeepsExerciseUnitAndOrder() {
+        val first = store.addGoal(1, 100.0, 5, WeightUnit.LB, title = "Five", startDate = null)
+        val second = store.addGoal(1, 80.0, 8, WeightUnit.KG, title = null, startDate = null)
+        val updated = store.updateGoal(first.id, 110.0, 3, title = "  Heavy triple ")
+        assertEquals(110.0, updated.weight)
+        assertEquals(3, updated.reps)
+        assertEquals("Heavy triple", updated.title)
+        assertEquals(WeightUnit.LB, updated.unit)
+        assertEquals(first.exerciseId, updated.exerciseId)
+        assertEquals(listOf(first.id, second.id), store.snapshot().goals.map { it.id })
+        assertFailsWith<IllegalArgumentException> { store.updateGoal(first.id, 0.0, 3, null) }
+        assertFailsWith<IllegalArgumentException> { store.updateGoal(999L, 100.0, 3, null) }
+    }
+
+    @Test
     fun rejectsUnknownExerciseAndEmptyGoal() {
         assertFailsWith<IllegalArgumentException> { store.addGoal(9, 100.0, 5, WeightUnit.KG, null, null) }
         assertFailsWith<IllegalArgumentException> { store.addGoal(1, 0.0, 5, WeightUnit.KG, null, null) }

@@ -10,7 +10,9 @@ object SetFormat {
     fun describe(set: LoggedSet, type: ExerciseType): String {
         val parts = mutableListOf<String>()
         if (type.usesWeight || type.usesReps) {
-            val weight = if (type.usesWeight) "${WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol}" else null
+            // An optional weight that was left blank is stored as 0, so it is not shown.
+            val showWeight = type.usesWeight && (set.weight > 0 || !type.weightOptional)
+            val weight = if (showWeight) "${WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol}" else null
             val reps = if (type.usesReps) "${set.reps}" else null
             parts += listOfNotNull(weight, reps?.let { if (weight != null) "x $it" else "$it reps" }).joinToString(" ")
         }

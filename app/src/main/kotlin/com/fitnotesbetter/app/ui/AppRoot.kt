@@ -62,6 +62,9 @@ fun AppRoot(
     var historyExerciseId by remember { mutableStateOf<Long?>(null) }
     var startRoutineId by remember { mutableStateOf<Long?>(null) }
     var exportStatus by remember { mutableStateOf<String?>(null) }
+    val notificationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { /* The rest timer works in the app either way. */ }
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/octet-stream"),
     ) { uri: Uri? ->
@@ -319,8 +322,19 @@ fun AppRoot(
                 restRunning = timer?.isRunning(nowMillis) == true,
                 onStartRest = { seconds ->
                     restTimer = com.fitnotesbetter.core.rest.RestTimer(seconds).also { it.start(System.currentTimeMillis()) }
+                    // The countdown also shows in the notification shade. Without the permission it still runs in the app.
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                            context, android.Manifest.permission.POST_NOTIFICATIONS,
+                        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    com.fitnotesbetter.app.rest.RestTimerService.start(context, seconds)
                 },
-                onStopRest = { restTimer?.stop(); restTimer = null },
+                onStopRest = {
+                    restTimer?.stop(); restTimer = null
+                    com.fitnotesbetter.app.rest.RestTimerService.stop(context)
+                },
                 onBack = { destination = Destination.Log },
                 availablePlates = com.fitnotesbetter.core.equipment.Equipment.enabledPlateWeightsKg(log.plates)
                     .ifEmpty { DefaultPlatesKg },
@@ -376,6 +390,12 @@ fun AppRoot(
                         withContext(Dispatchers.IO) {
                             store.addGoal(exerciseId, weight, reps, settings.weightUnit, title, startDate = null)
                         }
+                        reload()
+                    }
+                },
+                onUpdate = { goalId, weight, reps, title ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.updateGoal(goalId, weight, reps, title) }
                         reload()
                     }
                 },

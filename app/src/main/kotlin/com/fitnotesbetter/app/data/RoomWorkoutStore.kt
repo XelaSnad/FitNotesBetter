@@ -176,6 +176,18 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         return goal
     }
 
+    override fun updateGoal(id: Long, weight: Double, reps: Int, title: String?): com.fitnotesbetter.core.goal.Goal {
+        require(weight > 0 && reps >= 1) { "Goal needs a weight above 0 and at least 1 rep" }
+        val current = dao.goals().firstOrNull { it.id == id } ?: throw IllegalArgumentException("Unknown goal $id")
+        val cleanTitle = title?.trim()?.takeIf { it.isNotEmpty() }
+        dao.insertGoal(current.copy(weight = weight, reps = reps, title = cleanTitle))
+        return com.fitnotesbetter.core.goal.Goal(
+            id = current.id, exerciseId = current.exerciseId, typeId = current.typeId, weight = weight, reps = reps,
+            unit = WeightUnit.fromSymbol(current.unit) ?: WeightUnit.KG, title = cleanTitle,
+            startDate = current.startDate?.let { LocalDate.parse(it) }, sortOrder = current.sortOrder,
+        )
+    }
+
     override fun deleteGoal(id: Long) {
         dao.deleteGoal(id)
     }

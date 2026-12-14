@@ -43,6 +43,12 @@ interface WorkoutStore {
     /** Adds a goal for [exerciseId]. Throws if the exercise is unknown. */
     fun addGoal(exerciseId: Long, weight: Double, reps: Int, unit: WeightUnit, title: String?, startDate: LocalDate?): com.fitnotesbetter.core.goal.Goal
 
+    /**
+     * Changes the target weight, reps and title of a goal, keeping its exercise, unit, dates and order.
+     * Throws if the goal is unknown or the target is not valid.
+     */
+    fun updateGoal(id: Long, weight: Double, reps: Int, title: String?): com.fitnotesbetter.core.goal.Goal
+
     /** Removes a goal. Unknown ids are ignored. */
     fun deleteGoal(id: Long)
 
@@ -182,6 +188,15 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         )
         goals += goal
         return goal
+    }
+
+    override fun updateGoal(id: Long, weight: Double, reps: Int, title: String?): com.fitnotesbetter.core.goal.Goal {
+        require(weight > 0 && reps >= 1) { "Goal needs a weight above 0 and at least 1 rep" }
+        val index = goals.indexOfFirst { it.id == id }
+        require(index >= 0) { "Unknown goal $id" }
+        val updated = goals[index].copy(weight = weight, reps = reps, title = title?.trim()?.takeIf { it.isNotEmpty() })
+        goals[index] = updated
+        return updated
     }
 
     override fun deleteGoal(id: Long) {

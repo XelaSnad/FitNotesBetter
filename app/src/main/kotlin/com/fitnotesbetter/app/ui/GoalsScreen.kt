@@ -35,9 +35,11 @@ fun GoalsContent(
     progress: (Goal) -> GoalProgress,
     unit: WeightUnit = WeightUnit.KG,
     onAdd: (exerciseId: Long, weight: Double, reps: Int, title: String?) -> Unit = { _, _, _, _ -> },
+    onUpdate: (goalId: Long, weight: Double, reps: Int, title: String?) -> Unit = { _, _, _, _ -> },
     onDelete: (goalId: Long) -> Unit = {},
     onBack: () -> Unit,
 ) {
+    var editing by remember { mutableStateOf<Goal?>(null) }
     var exerciseText by remember { mutableStateOf("") }
     var weightText by remember { mutableStateOf("") }
     var repsText by remember { mutableStateOf("") }
@@ -53,7 +55,10 @@ fun GoalsContent(
             Text("Goals")
         }
 
-        Text("Add a goal", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+        Text(
+            if (editing == null) "Add a goal" else "Edit goal",
+            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+        )
         OutlinedTextField(
             value = exerciseText,
             onValueChange = { exerciseText = it; errors = null },
@@ -61,6 +66,8 @@ fun GoalsContent(
             isError = errors?.exercise != null,
             supportingText = { errors?.exercise?.let { Text(it) } },
             singleLine = true,
+            // The exercise of an existing goal can't change here.
+            readOnly = editing != null,
         )
         OutlinedTextField(
             value = weightText,
@@ -84,18 +91,31 @@ fun GoalsContent(
             label = { Text("Title (optional)") },
             singleLine = true,
         )
-        Button(onClick = {
-            val exerciseId = GoalInput.findExerciseId(exerciseText, exerciseNames)
-            val (weight, reps, weightRepsErrors) = GoalInput.validateWeightAndReps(weightText, repsText)
-            val exerciseError = if (exerciseId == null) "No exercise with that name" else null
-            errors = if (exerciseError == null && weightRepsErrors == null) null else {
-                com.fitnotesbetter.core.goal.GoalInputErrors(exerciseError, weightRepsErrors?.weight, weightRepsErrors?.reps)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val current = editing
+                val exerciseId = if (current != null) current.exerciseId else GoalInput.findExerciseId(exerciseText, exerciseNames)
+                val (weight, reps, weightRepsErrors) = GoalInput.validateWeightAndReps(weightText, repsText)
+                val exerciseError = if (exerciseId == null) "No exercise with that name" else null
+                errors = if (exerciseError == null && weightRepsErrors == null) null else {
+                    com.fitnotesbetter.core.goal.GoalInputErrors(exerciseError, weightRepsErrors?.weight, weightRepsErrors?.reps)
+                }
+                if (errors == null && exerciseId != null && weight != null && reps != null) {
+                    val title = titleText.trim().takeIf { it.isNotEmpty() }
+                    if (current != null) onUpdate(current.id, weight, reps, title)
+                    else onAdd(exerciseId, weight, reps, title)
+                    editing = null
+                    exerciseText = ""; weightText = ""; repsText = ""; titleText = ""
+                }
+            }) { Text(if (editing == null) "Add goal" else "Save goal") }
+            if (editing != null) {
+                OutlinedButton(onClick = {
+                    editing = null
+                    exerciseText = ""; weightText = ""; repsText = ""; titleText = ""
+                    errors = null
+                }) { Text("Cancel") }
             }
-            if (errors == null && exerciseId != null && weight != null && reps != null) {
-                onAdd(exerciseId, weight, reps, titleText.trim().takeIf { it.isNotEmpty() })
-                exerciseText = ""; weightText = ""; repsText = ""; titleText = ""
-            }
-        }) { Text("Add goal") }
+        }
 
         if (goals.isEmpty()) {
             Text("No goals yet.")
@@ -110,7 +130,17 @@ fun GoalsContent(
             Column {
                 Text(name)
                 Text("$target. $status")
-                OutlinedButton(onClick = { onDelete(goal.id) }) { Text("Delete") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        editing = goal
+                        exerciseText = exerciseNames[goal.exerciseId] ?: ""
+                        weightText = WorkoutAnalysis.formatWeight(goal.weight)
+                        repsText = goal.reps.toString()
+                        titleText = goal.title ?: ""
+                        errors = null
+                    }) { Text("Edit") }
+                    OutlinedButton(onClick = { onDelete(goal.id) }) { Text("Delete") }
+                }
             }
         }
     }
