@@ -1,5 +1,7 @@
 package com.fitnotesbetter.core.backup
 
+import com.fitnotesbetter.core.equipment.Barbell
+import com.fitnotesbetter.core.equipment.Plate
 import com.fitnotesbetter.core.measure.MeasurementRecord
 import com.fitnotesbetter.core.measure.MeasurementType
 import com.fitnotesbetter.core.measure.MeasurementUnit
@@ -25,7 +27,7 @@ object FitNotesBackupReader {
     private val importedTables = setOf(
         "Category", "exercise", "training_log", "BodyWeight", "WorkoutComment", "settings",
         "Routine", "RoutineSection", "RoutineSectionExercise", "RoutineSectionExerciseSet",
-        "Measurement", "MeasurementRecord", "MeasurementUnit",
+        "Measurement", "MeasurementRecord", "MeasurementUnit", "Barbell", "Plate",
     )
 
     /** SQLite and Android bookkeeping tables. They never hold user data. */
@@ -34,8 +36,7 @@ object FitNotesBackupReader {
     /** Every FitNotes table we know of. Used to report what was not imported. */
     private val knownTables = importedTables + setOf(
         "android_metadata", "sqlite_sequence", "Comment", "WorkoutGroup",
-        "WorkoutGroupExercise", "WorkoutTime", "ExerciseGraphFavourite", "Goal", "Barbell",
-        "Plate", "RepMaxGridFavourite",
+        "WorkoutGroupExercise", "WorkoutTime", "ExerciseGraphFavourite", "Goal", "RepMaxGridFavourite",
     )
 
     fun read(source: TableSource): Backup {
@@ -112,6 +113,27 @@ object FitNotesBackupReader {
             )
         }
 
+        val barbells = source.rows("Barbell").map { row ->
+            Barbell(
+                id = row.long("_id"),
+                weight = row.double("weight", 0.0),
+                unit = if (row.long("unit", 0L) == 1L) WeightUnit.LB else WeightUnit.KG,
+                exerciseId = row.long("exercise_id", 0L),
+            )
+        }
+        val plates = source.rows("Plate").map { row ->
+            Plate(
+                id = row.long("_id"),
+                weight = row.double("weight", 0.0),
+                unit = if (row.long("unit", 0L) == 1L) WeightUnit.LB else WeightUnit.KG,
+                count = row.long("count", 0L).toInt(),
+                enabled = row.long("enabled", 0L) != 0L,
+                colourArgb = row.long("colour", 0L).toInt(),
+                widthRatio = row.double("width_ratio", 1.0),
+                heightRatio = row.double("height_ratio", 1.0),
+            )
+        }
+
         val skipped = knownTables
             .filter { it !in importedTables && it !in internalTables }
             .associateWith { source.rows(it).size }
@@ -129,6 +151,8 @@ object FitNotesBackupReader {
             routines = readRoutines(source),
             measurementTypes = measurementTypes,
             measurementRecords = measurementRecords,
+            barbells = barbells,
+            plates = plates,
         )
     }
 

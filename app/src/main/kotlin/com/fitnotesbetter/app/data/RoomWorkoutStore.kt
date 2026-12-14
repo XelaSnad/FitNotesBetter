@@ -1,6 +1,10 @@
 package com.fitnotesbetter.app.data
 
+import com.fitnotesbetter.app.data.db.BarbellEntity
 import com.fitnotesbetter.app.data.db.BodyWeightEntity
+import com.fitnotesbetter.app.data.db.PlateEntity
+import com.fitnotesbetter.core.equipment.Barbell
+import com.fitnotesbetter.core.equipment.Plate
 import com.fitnotesbetter.app.data.db.CategoryEntity
 import com.fitnotesbetter.app.data.db.MeasurementRecordEntity
 import com.fitnotesbetter.app.data.db.MeasurementTypeEntity
@@ -46,6 +50,10 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         routines = buildRoutines(),
         measurementTypes = dao.measurementTypes().map { MeasurementType(it.id, it.name, MeasurementUnit.fromSymbol(it.unit) ?: MeasurementUnit.CM) },
         measurementRecords = dao.measurementRecords().map { MeasurementRecord(it.id, it.typeId, LocalDate.parse(it.date), it.value) },
+        barbells = dao.barbells().map { Barbell(it.id, it.weight, WeightUnit.fromSymbol(it.unit) ?: WeightUnit.KG, it.exerciseId) },
+        plates = dao.plates().map {
+            Plate(it.id, it.weight, WeightUnit.fromSymbol(it.unit) ?: WeightUnit.KG, it.count, it.enabled, it.colourArgb, it.widthRatio, it.heightRatio)
+        },
     )
 
     private fun buildRoutines(): List<Routine> {
@@ -163,6 +171,8 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
             log.routines.flatMap { r -> r.sections.flatMap { s -> s.exercises.map { RoutineExerciseEntity(it.id, s.id, it.exerciseId, it.targetSets, it.targetReps) } } },
             log.measurementTypes.map { MeasurementTypeEntity(it.id, it.name, it.unit.symbol) },
             log.measurementRecords.map { MeasurementRecordEntity(it.id, it.typeId, it.date.toString(), it.value) },
+            log.barbells.map { BarbellEntity(it.id, it.weight, it.unit.symbol, it.exerciseId) },
+            log.plates.map { PlateEntity(it.id, it.weight, it.unit.symbol, it.count, it.enabled, it.colourArgb, it.widthRatio, it.heightRatio) },
         )
     }
 

@@ -79,3 +79,23 @@ data class MeasurementRecordEntity(
     val date: String,
     val value: Double,
 )
+
+@Entity(tableName = "barbells")
+data class BarbellEntity(
+    @PrimaryKey val id: Long,
+    val weight: Double,
+    val unit: String,
+    val exerciseId: Long,
+)
+
+@Entity(tableName = "plates")
+data class PlateEntity(
+    @PrimaryKey val id: Long,
+    val weight: Double,
+    val unit: String,
+    val count: Int,
+    val enabled: Boolean,
+    val colourArgb: Int,
+    val widthRatio: Double,
+    val heightRatio: Double,
+)

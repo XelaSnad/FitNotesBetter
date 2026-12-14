@@ -24,6 +24,9 @@ import com.fitnotesbetter.core.calc.Calculators
  * Plate loader, warm-up sets, and a rest timer display. The caller ticks the timer and passes
  * [restSecondsLeft]; [onStartRest] and [onStopRest] start and stop it.
  */
+/** Plates used when the backup has none. Weights in kg. */
+val DefaultPlatesKg = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
+
 @Composable
 fun CalculatorsContent(
     restSecondsLeft: Int,
@@ -31,13 +34,14 @@ fun CalculatorsContent(
     onStartRest: (seconds: Int) -> Unit,
     onStopRest: () -> Unit,
     onBack: () -> Unit,
+    availablePlates: List<Double> = DefaultPlatesKg,
 ) {
     var targetText by remember { mutableStateOf("100") }
     var barText by remember { mutableStateOf("20") }
     var error by remember { mutableStateOf<String?>(null) }
     val target = targetText.trim().toDoubleOrNull()
     val bar = barText.trim().toDoubleOrNull()
-    val plates = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
+    val plates = availablePlates
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Calculators", style = MaterialTheme.typography.headlineSmall)

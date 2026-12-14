@@ -72,6 +72,34 @@ class FitNotesExporterTest {
     }
 
     @Test
+    fun barbellsAndPlatesReadBackThroughTheImporter() {
+        val equipment = log.copy(
+            barbells = listOf(
+                com.fitnotesbetter.core.equipment.Barbell(1, 20.0, WeightUnit.KG),
+                com.fitnotesbetter.core.equipment.Barbell(2, 45.0, WeightUnit.LB, exerciseId = 1),
+            ),
+            plates = listOf(
+                com.fitnotesbetter.core.equipment.Plate(1, 20.0, WeightUnit.KG, 20, true, -14057287, 1.0, 1.0),
+                com.fitnotesbetter.core.equipment.Plate(2, 1.25, WeightUnit.KG, 20, false, -8418163, 0.25, 0.25),
+                com.fitnotesbetter.core.equipment.Plate(3, 45.0, WeightUnit.LB, 20, true, -14057287, 1.0, 1.0),
+            ),
+        )
+        val file = Files.createTempFile("fn-equipment", ".fitnotes").toFile().apply { delete(); deleteOnExit() }
+        JdbcTarget(file).use { FitNotesExporter.export(equipment, WeightUnit.KG, it) }
+
+        val back = SqliteFileSource.open(file).use { FitNotesBackupReader.read(it) }
+        assertEquals(listOf(20.0, 45.0), back.barbells.map { it.weight })
+        assertEquals(listOf(WeightUnit.KG, WeightUnit.LB), back.barbells.map { it.unit })
+        assertEquals(1L, back.barbells[1].exerciseId)
+        assertEquals(listOf(true, false, true), back.plates.map { it.enabled })
+        assertEquals(listOf(WeightUnit.KG, WeightUnit.KG, WeightUnit.LB), back.plates.map { it.unit })
+        assertEquals(20, back.plates.first().count)
+        assertEquals(-14057287, back.plates.first().colourArgb)
+        assertEquals(0.25, back.plates[1].widthRatio)
+        assertEquals(0, back.skippedTables.keys.count { it == "Barbell" || it == "Plate" })
+    }
+
+    @Test
     fun countsFractionalWeightsThatAreRounded() {
         val file = Files.createTempFile("fn-export", ".fitnotes").toFile().apply { delete(); deleteOnExit() }
         val withHalf = log.copy(sets = listOf(LoggedSet(1, 1, LocalDate.of(2026, 8, 5), 82.5, WeightUnit.KG, 8, true, false)))

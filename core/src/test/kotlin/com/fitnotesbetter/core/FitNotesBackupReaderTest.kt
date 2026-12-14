@@ -43,8 +43,9 @@ class FitNotesBackupReaderTest {
 
     @Test
     fun reportsTablesWithRowsThatAreNotImportedYet() {
+        // Barbell and Plate are imported now. Goal and the graph favourites are still skipped.
         val backup = read(TestDatabases.createSqlite())
-        assertEquals(mapOf("Barbell" to 2), backup.skippedTables)
+        assertEquals(emptyMap(), backup.skippedTables)
     }
 
     @Test

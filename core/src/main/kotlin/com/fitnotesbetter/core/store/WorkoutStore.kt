@@ -49,11 +49,13 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
     private var routines = initial.routines.toMutableList()
     private var measurementTypes = initial.measurementTypes.toMutableList()
     private var measurementRecords = initial.measurementRecords.toMutableList()
+    private var barbells = initial.barbells.toMutableList()
+    private var plates = initial.plates.toMutableList()
 
     override fun snapshot(): WorkoutLog =
         WorkoutLog(
             categories.toList(), exercises.toList(), sets.toList(), bodyWeights.toList(), routines.toList(),
-            measurementTypes.toList(), measurementRecords.toList(),
+            measurementTypes.toList(), measurementRecords.toList(), barbells.toList(), plates.toList(),
         )
 
     override fun addRoutine(name: String, notes: String?): Routine {
@@ -164,6 +166,8 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         routines = log.routines.toMutableList()
         measurementTypes = log.measurementTypes.toMutableList()
         measurementRecords = log.measurementRecords.toMutableList()
+        barbells = log.barbells.toMutableList()
+        plates = log.plates.toMutableList()
     }
 
     private fun nextId(existing: List<Long>): Long = (existing.maxOrNull() ?: 0L) + 1L

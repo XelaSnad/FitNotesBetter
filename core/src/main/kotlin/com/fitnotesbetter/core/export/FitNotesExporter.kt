@@ -41,10 +41,15 @@ object FitNotesExporter {
         "CREATE TABLE MeasurementUnit (_id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL DEFAULT 0, long_name TEXT NOT NULL, short_name TEXT NOT NULL)",
         "CREATE TABLE Measurement (_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit_id INTEGER NOT NULL DEFAULT 0, goal_type INTEGER NOT NULL DEFAULT 0, goal_value REAL NOT NULL DEFAULT 0, custom INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 0, sort_order INTEGER NOT NULL DEFAULT 0)",
         "CREATE TABLE MeasurementRecord (_id INTEGER PRIMARY KEY AUTOINCREMENT, measurement_id INTEGER NOT NULL, date TEXT NOT NULL, time TEXT NOT NULL, value REAL NOT NULL, comment TEXT)",
+        "CREATE TABLE Barbell (_id INTEGER PRIMARY KEY AUTOINCREMENT, weight REAL NOT NULL, unit INTEGER NOT NULL DEFAULT 0, exercise_id INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE Plate (_id INTEGER PRIMARY KEY AUTOINCREMENT, weight REAL NOT NULL, unit INTEGER NOT NULL DEFAULT 0, count INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 0, colour INTEGER NOT NULL DEFAULT 0, width_ratio REAL NOT NULL DEFAULT 1, height_ratio REAL NOT NULL DEFAULT 1)",
         "CREATE TABLE settings (_id INTEGER PRIMARY KEY AUTOINCREMENT, metric INTEGER NOT NULL DEFAULT 0, first_day_of_week INTEGER NOT NULL DEFAULT 0, selected_navigation_item_id INTEGER NOT NULL DEFAULT 0, weight_increment INTEGER NOT NULL DEFAULT 0)",
     )
 
     private val measurementUnitIds = mapOf("kg" to 2L, "lb" to 3L, "cm" to 4L, "in" to 5L, "%" to 6L)
+
+    /** FitNotes stores equipment units as 0 for kg and 1 for lb. */
+    private fun unitCode(unit: WeightUnit): Long = if (unit == WeightUnit.LB) 1L else 0L
 
     fun export(log: WorkoutLog, weightUnit: WeightUnit, target: SqlTarget): Result {
         schema.forEach { target.execute(it) }
@@ -107,6 +112,18 @@ object FitNotesExporter {
         log.measurementRecords.forEach {
             target.execute("INSERT INTO MeasurementRecord(_id, measurement_id, date, time, value) VALUES (?, ?, ?, '00:00', ?)",
                 listOf(it.id, it.typeId, it.date.toString(), it.value))
+        }
+
+        log.barbells.forEach {
+            target.execute("INSERT INTO Barbell(_id, weight, unit, exercise_id) VALUES (?, ?, ?, ?)",
+                listOf(it.id, it.weight, unitCode(it.unit), it.exerciseId))
+        }
+        log.plates.forEach {
+            target.execute(
+                "INSERT INTO Plate(_id, weight, unit, count, enabled, colour, width_ratio, height_ratio) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                listOf(it.id, it.weight, unitCode(it.unit), it.count, if (it.enabled) 1 else 0, it.colourArgb,
+                    it.widthRatio, it.heightRatio),
+            )
         }
 
         return Result(rounded)

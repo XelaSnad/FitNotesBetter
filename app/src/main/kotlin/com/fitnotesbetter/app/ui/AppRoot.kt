@@ -235,6 +235,8 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                 },
                 onStopRest = { restTimer?.stop(); restTimer = null },
                 onBack = { destination = Destination.Log },
+                availablePlates = com.fitnotesbetter.core.equipment.Equipment.enabledPlateWeightsKg(log.plates)
+                    .ifEmpty { DefaultPlatesKg },
             )
         }
 
