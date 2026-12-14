@@ -136,3 +136,16 @@ class InMemoryWorkoutStoreDetailsTest {
         assertEquals(null, store.snapshot().exercises.single().notes)
     }
 }
+
+class InMemoryWorkoutStoreMeasurementTest {
+    @Test
+    fun storesTypesAndRecordsAndRejectsUnknownType() {
+        val store = InMemoryWorkoutStore()
+        val waist = store.addMeasurementType("Waist", com.fitnotesbetter.core.measure.MeasurementUnit.CM)
+        store.addMeasurementRecord(waist.id, LocalDate.of(2026, 12, 1), 84.0)
+        val snap = store.snapshot()
+        assertEquals("Waist", snap.measurementTypes.single().name)
+        assertEquals(84.0, snap.measurementRecords.single().value)
+        assertFailsWith<IllegalArgumentException> { store.addMeasurementRecord(99, LocalDate.now(), 1.0) }
+    }
+}

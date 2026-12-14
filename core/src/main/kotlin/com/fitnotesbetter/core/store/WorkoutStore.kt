@@ -5,6 +5,9 @@ import com.fitnotesbetter.core.model.Category
 import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.LoggedSet
 import com.fitnotesbetter.core.model.WeightUnit
+import com.fitnotesbetter.core.measure.MeasurementRecord
+import com.fitnotesbetter.core.measure.MeasurementType
+import com.fitnotesbetter.core.measure.MeasurementUnit
 import com.fitnotesbetter.core.model.WorkoutLog
 import com.fitnotesbetter.core.routine.Routine
 import com.fitnotesbetter.core.routine.RoutineExercise
@@ -31,6 +34,8 @@ interface WorkoutStore {
     fun addRoutineSection(routineId: Long, name: String): RoutineSection
     fun addRoutineExercise(sectionId: Long, exerciseId: Long, targetSets: Int, targetReps: Int): RoutineExercise
     fun deleteRoutine(id: Long)
+    fun addMeasurementType(name: String, unit: MeasurementUnit): MeasurementType
+    fun addMeasurementRecord(typeId: Long, date: LocalDate, value: Double): MeasurementRecord
     /** Replaces every category, exercise, set, body weight and routine. Used after a backup import. */
     fun replaceAll(log: WorkoutLog)
 }
@@ -42,9 +47,14 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
     private var sets = initial.sets.toMutableList()
     private var bodyWeights = initial.bodyWeights.toMutableList()
     private var routines = initial.routines.toMutableList()
+    private var measurementTypes = initial.measurementTypes.toMutableList()
+    private var measurementRecords = initial.measurementRecords.toMutableList()
 
     override fun snapshot(): WorkoutLog =
-        WorkoutLog(categories.toList(), exercises.toList(), sets.toList(), bodyWeights.toList(), routines.toList())
+        WorkoutLog(
+            categories.toList(), exercises.toList(), sets.toList(), bodyWeights.toList(), routines.toList(),
+            measurementTypes.toList(), measurementRecords.toList(),
+        )
 
     override fun addRoutine(name: String, notes: String?): Routine {
         require(name.isNotBlank()) { "Routine name is empty" }
@@ -79,6 +89,21 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
             }
         }
         throw IllegalArgumentException("Unknown section $sectionId")
+    }
+
+    override fun addMeasurementType(name: String, unit: MeasurementUnit): MeasurementType {
+        require(name.isNotBlank()) { "Measurement name is empty" }
+        val type = MeasurementType(nextId(measurementTypes.map { it.id }), name.trim(), unit)
+        measurementTypes += type
+        return type
+    }
+
+    override fun addMeasurementRecord(typeId: Long, date: LocalDate, value: Double): MeasurementRecord {
+        require(measurementTypes.any { it.id == typeId }) { "Unknown measurement $typeId" }
+        require(value > 0) { "Value must be above 0" }
+        val record = MeasurementRecord(nextId(measurementRecords.map { it.id }), typeId, date, value)
+        measurementRecords += record
+        return record
     }
 
     override fun deleteRoutine(id: Long) {
@@ -137,6 +162,8 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
         sets = log.sets.toMutableList()
         bodyWeights = log.bodyWeights.toMutableList()
         routines = log.routines.toMutableList()
+        measurementTypes = log.measurementTypes.toMutableList()
+        measurementRecords = log.measurementRecords.toMutableList()
     }
 
     private fun nextId(existing: List<Long>): Long = (existing.maxOrNull() ?: 0L) + 1L

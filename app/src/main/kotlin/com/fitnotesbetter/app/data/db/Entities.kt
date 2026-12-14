@@ -64,3 +64,18 @@ data class RoutineExerciseEntity(
     val targetSets: Int,
     val targetReps: Int,
 )
+
+@Entity(tableName = "measurement_types")
+data class MeasurementTypeEntity(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val unit: String,
+)
+
+@Entity(tableName = "measurement_records")
+data class MeasurementRecordEntity(
+    @PrimaryKey val id: Long,
+    val typeId: Long,
+    val date: String,
+    val value: Double,
+)
