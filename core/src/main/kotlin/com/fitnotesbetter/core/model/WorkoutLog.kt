@@ -10,6 +10,8 @@ data class WorkoutLog(
     val sets: List<LoggedSet>,
     val bodyWeights: List<BodyWeightEntry> = emptyList(),
     val routines: List<com.fitnotesbetter.core.routine.Routine> = emptyList(),
+    val measurementTypes: List<com.fitnotesbetter.core.measure.MeasurementType> = emptyList(),
+    val measurementRecords: List<com.fitnotesbetter.core.measure.MeasurementRecord> = emptyList(),
 )
 
 /** Keeps the workout part of a backup. Body weight and comments are not part of the log. */

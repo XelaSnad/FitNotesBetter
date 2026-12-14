@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -104,6 +104,7 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     OutlinedButton(onClick = { destination = Destination.Routines }) { Text("Routines") }
                     OutlinedButton(onClick = { destination = Destination.Analysis }) { Text("Analysis") }
                     OutlinedButton(onClick = { destination = Destination.Breakdown }) { Text("Breakdown") }
+                    OutlinedButton(onClick = { destination = Destination.Measurements }) { Text("Measure") }
                     OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
                 }
             }
@@ -163,6 +164,22 @@ fun AppRoot(store: WorkoutStore, settingsStore: SettingsStore) {
                     onBack = { destination = Destination.Exercises },
                 )
             }
+        }
+
+        Destination.Measurements -> {
+            MeasurementsContent(
+                log = log,
+                onAddType = { name, unit ->
+                    scope.launch { withContext(Dispatchers.IO) { store.addMeasurementType(name, unit) }; reload() }
+                },
+                onAddRecord = { typeId, value ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addMeasurementRecord(typeId, LocalDate.now(), value) }
+                        reload()
+                    }
+                },
+                onBack = { destination = Destination.Log },
+            )
         }
 
         Destination.Breakdown -> {

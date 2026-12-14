@@ -2,6 +2,8 @@ package com.fitnotesbetter.app.data
 
 import com.fitnotesbetter.app.data.db.BodyWeightEntity
 import com.fitnotesbetter.app.data.db.CategoryEntity
+import com.fitnotesbetter.app.data.db.MeasurementRecordEntity
+import com.fitnotesbetter.app.data.db.MeasurementTypeEntity
 import com.fitnotesbetter.app.data.db.RoutineEntity
 import com.fitnotesbetter.app.data.db.RoutineExerciseEntity
 import com.fitnotesbetter.app.data.db.RoutineSectionEntity
@@ -9,6 +11,9 @@ import com.fitnotesbetter.app.data.db.ExerciseEntity
 import com.fitnotesbetter.app.data.db.SetEntity
 import com.fitnotesbetter.app.data.db.WorkoutDao
 import com.fitnotesbetter.core.model.BodyWeightEntry
+import com.fitnotesbetter.core.measure.MeasurementRecord
+import com.fitnotesbetter.core.measure.MeasurementType
+import com.fitnotesbetter.core.measure.MeasurementUnit
 import com.fitnotesbetter.core.model.Category
 import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.LoggedSet
@@ -39,6 +44,8 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
             BodyWeightEntry(it.id, LocalDate.parse(it.date), it.weight, it.bodyFatPercent, it.comment)
         },
         routines = buildRoutines(),
+        measurementTypes = dao.measurementTypes().map { MeasurementType(it.id, it.name, MeasurementUnit.fromSymbol(it.unit) ?: MeasurementUnit.CM) },
+        measurementRecords = dao.measurementRecords().map { MeasurementRecord(it.id, it.typeId, LocalDate.parse(it.date), it.value) },
     )
 
     private fun buildRoutines(): List<Routine> {
@@ -86,6 +93,21 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
     }
 
     override fun deleteRoutine(id: Long) = dao.deleteRoutineCascade(id)
+
+    override fun addMeasurementType(name: String, unit: MeasurementUnit): MeasurementType {
+        require(name.isNotBlank()) { "Measurement name is empty" }
+        val type = MeasurementType(nextId(dao.measurementTypes().map { it.id }), name.trim(), unit)
+        dao.insertMeasurementType(MeasurementTypeEntity(type.id, type.name, unit.symbol))
+        return type
+    }
+
+    override fun addMeasurementRecord(typeId: Long, date: LocalDate, value: Double): MeasurementRecord {
+        require(dao.measurementTypes().any { it.id == typeId }) { "Unknown measurement $typeId" }
+        require(value > 0) { "Value must be above 0" }
+        val record = MeasurementRecord(nextId(dao.measurementRecords().map { it.id }), typeId, date, value)
+        dao.insertMeasurementRecord(MeasurementRecordEntity(record.id, typeId, date.toString(), value))
+        return record
+    }
 
     override fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?) {
         require(dao.categories().any { it.id == categoryId }) { "Unknown category $categoryId" }
@@ -139,6 +161,8 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
             log.routines.map { RoutineEntity(it.id, it.name, it.notes) },
             log.routines.flatMap { r -> r.sections.map { RoutineSectionEntity(it.id, r.id, it.name) } },
             log.routines.flatMap { r -> r.sections.flatMap { s -> s.exercises.map { RoutineExerciseEntity(it.id, s.id, it.exerciseId, it.targetSets, it.targetReps) } } },
+            log.measurementTypes.map { MeasurementTypeEntity(it.id, it.name, it.unit.symbol) },
+            log.measurementRecords.map { MeasurementRecordEntity(it.id, it.typeId, it.date.toString(), it.value) },
         )
     }
 
