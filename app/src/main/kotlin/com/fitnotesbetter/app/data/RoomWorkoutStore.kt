@@ -2,6 +2,9 @@ package com.fitnotesbetter.app.data
 
 import com.fitnotesbetter.app.data.db.BodyWeightEntity
 import com.fitnotesbetter.app.data.db.CategoryEntity
+import com.fitnotesbetter.app.data.db.RoutineEntity
+import com.fitnotesbetter.app.data.db.RoutineExerciseEntity
+import com.fitnotesbetter.app.data.db.RoutineSectionEntity
 import com.fitnotesbetter.app.data.db.ExerciseEntity
 import com.fitnotesbetter.app.data.db.SetEntity
 import com.fitnotesbetter.app.data.db.WorkoutDao
@@ -11,6 +14,9 @@ import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.LoggedSet
 import com.fitnotesbetter.core.model.WeightUnit
 import com.fitnotesbetter.core.model.WorkoutLog
+import com.fitnotesbetter.core.routine.Routine
+import com.fitnotesbetter.core.routine.RoutineExercise
+import com.fitnotesbetter.core.routine.RoutineSection
 import com.fitnotesbetter.core.store.WorkoutStore
 import java.time.LocalDate
 
@@ -32,7 +38,54 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         bodyWeights = dao.bodyWeights().map {
             BodyWeightEntry(it.id, LocalDate.parse(it.date), it.weight, it.bodyFatPercent, it.comment)
         },
+        routines = buildRoutines(),
     )
+
+    private fun buildRoutines(): List<Routine> {
+        val exercisesBySection = dao.routineExercises().groupBy { it.sectionId }
+        val sectionsByRoutine = dao.routineSections().groupBy { it.routineId }
+        return dao.routines().map { r ->
+            Routine(
+                id = r.id,
+                name = r.name,
+                notes = r.notes,
+                sections = (sectionsByRoutine[r.id] ?: emptyList()).map { sec ->
+                    RoutineSection(
+                        id = sec.id,
+                        name = sec.name,
+                        exercises = (exercisesBySection[sec.id] ?: emptyList()).map { ex ->
+                            RoutineExercise(ex.id, ex.exerciseId, ex.targetSets, ex.targetReps)
+                        },
+                    )
+                },
+            )
+        }
+    }
+
+    override fun addRoutine(name: String, notes: String?): Routine {
+        require(name.isNotBlank()) { "Routine name is empty" }
+        val routine = Routine(nextId(dao.routines().map { it.id }), name.trim(), notes, emptyList())
+        dao.insertRoutine(RoutineEntity(routine.id, routine.name, notes))
+        return routine
+    }
+
+    override fun addRoutineSection(routineId: Long, name: String): RoutineSection {
+        require(dao.routines().any { it.id == routineId }) { "Unknown routine $routineId" }
+        val section = RoutineSection(nextId(dao.routineSections().map { it.id }), name.trim(), emptyList())
+        dao.insertRoutineSection(RoutineSectionEntity(section.id, routineId, section.name))
+        return section
+    }
+
+    override fun addRoutineExercise(sectionId: Long, exerciseId: Long, targetSets: Int, targetReps: Int): RoutineExercise {
+        require(dao.routineSections().any { it.id == sectionId }) { "Unknown section $sectionId" }
+        require(dao.exercises().any { it.id == exerciseId }) { "Unknown exercise $exerciseId" }
+        require(targetSets >= 1 && targetReps >= 1) { "Sets and reps must be at least 1" }
+        val item = RoutineExercise(nextId(dao.routineExercises().map { it.id }), exerciseId, targetSets, targetReps)
+        dao.insertRoutineExercise(RoutineExerciseEntity(item.id, sectionId, exerciseId, targetSets, targetReps))
+        return item
+    }
+
+    override fun deleteRoutine(id: Long) = dao.deleteRoutineCascade(id)
 
     override fun updateExercise(id: Long, name: String, categoryId: Long, notes: String?) {
         require(dao.categories().any { it.id == categoryId }) { "Unknown category $categoryId" }
@@ -78,6 +131,9 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
                 SetEntity(it.id, it.exerciseId, it.date.toString(), it.weight, it.unit.symbol, it.reps, it.isComplete, it.isPersonalRecord)
             },
             log.bodyWeights.map { BodyWeightEntity(it.id, it.date.toString(), it.weight, it.bodyFatPercent, it.comment) },
+            log.routines.map { RoutineEntity(it.id, it.name, it.notes) },
+            log.routines.flatMap { r -> r.sections.map { RoutineSectionEntity(it.id, r.id, it.name) } },
+            log.routines.flatMap { r -> r.sections.flatMap { s -> s.exercises.map { RoutineExerciseEntity(it.id, s.id, it.exerciseId, it.targetSets, it.targetReps) } } },
         )
     }
 

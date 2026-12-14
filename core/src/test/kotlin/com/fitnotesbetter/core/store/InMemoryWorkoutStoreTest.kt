@@ -80,3 +80,43 @@ class InMemoryWorkoutStoreEditTest {
         assertFailsWith<IllegalArgumentException> { store.addBodyWeight(LocalDate.of(2026, 8, 7), 80.0, 101.0, null) }
     }
 }
+
+class InMemoryWorkoutStoreRoutineTest {
+
+    @Test
+    fun buildsRoutineWithSectionsAndExercises() {
+        val store = InMemoryWorkoutStore()
+        val chest = store.addCategory("Chest")
+        val bench = store.addExercise("Bench", chest.id)
+        val routine = store.addRoutine("Push")
+        val section = store.addRoutineSection(routine.id, "Main")
+        store.addRoutineExercise(section.id, bench.id, 3, 8)
+
+        val saved = store.snapshot().routines.single()
+        assertEquals("Push", saved.name)
+        assertEquals("Main", saved.sections.single().name)
+        assertEquals(listOf(bench.id), saved.sections.single().exercises.map { it.exerciseId })
+        assertEquals(3, saved.sections.single().exercises.single().targetSets)
+    }
+
+    @Test
+    fun rejectsUnknownSectionAndBadTargets() {
+        val store = InMemoryWorkoutStore()
+        val c = store.addCategory("Chest")
+        val bench = store.addExercise("Bench", c.id)
+        val routine = store.addRoutine("Push")
+        assertFailsWith<IllegalArgumentException> { store.addRoutineSection(99, "X") }
+        assertFailsWith<IllegalArgumentException> { store.addRoutineExercise(77, bench.id, 3, 8) }
+        val section = store.addRoutineSection(routine.id, "Main")
+        assertFailsWith<IllegalArgumentException> { store.addRoutineExercise(section.id, bench.id, 0, 8) }
+    }
+
+    @Test
+    fun deleteRoutineRemovesOnlyThatRoutine() {
+        val store = InMemoryWorkoutStore()
+        val a = store.addRoutine("A")
+        store.addRoutine("B")
+        store.deleteRoutine(a.id)
+        assertEquals(listOf("B"), store.snapshot().routines.map { it.name })
+    }
+}
