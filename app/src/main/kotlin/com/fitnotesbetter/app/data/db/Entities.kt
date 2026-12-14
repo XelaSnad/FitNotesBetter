@@ -1,0 +1,34 @@
+package com.fitnotesbetter.app.data.db
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "categories")
+data class CategoryEntity(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val colourArgb: Int,
+    val sortOrder: Int,
+)
+
+@Entity(tableName = "exercises")
+data class ExerciseEntity(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val categoryId: Long,
+    val notes: String?,
+    val isFavourite: Boolean,
+)
+
+/** Dates are stored as ISO yyyy-MM-dd text, the same as FitNotes. Units are "kg" or "lb". */
+@Entity(tableName = "sets")
+data class SetEntity(
+    @PrimaryKey val id: Long,
+    val exerciseId: Long,
+    val date: String,
+    val weight: Double,
+    val unit: String,
+    val reps: Int,
+    val isComplete: Boolean,
+    val isPersonalRecord: Boolean,
+)

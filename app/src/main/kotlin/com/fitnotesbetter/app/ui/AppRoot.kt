@@ -1,0 +1,146 @@
+package com.fitnotesbetter.app.ui
+
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.fitnotesbetter.app.data.BackupImporter
+import com.fitnotesbetter.core.analysis.WorkoutAnalysis
+import com.fitnotesbetter.core.model.Backup
+import com.fitnotesbetter.core.model.Exercise
+import com.fitnotesbetter.core.model.WeightUnit
+import com.fitnotesbetter.core.model.WorkoutLog
+import com.fitnotesbetter.core.model.toWorkoutLog
+import com.fitnotesbetter.core.store.WorkoutStore
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+
+private enum class Destination { Import, Log, PickExercise, EnterSet }
+
+/**
+ * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
+ */
+@Composable
+fun AppRoot(store: WorkoutStore) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var destination by remember { mutableStateOf(Destination.Log) }
+    var log by remember { mutableStateOf(WorkoutLog(emptyList(), emptyList(), emptyList())) }
+    var importStatus by remember { mutableStateOf("Pick a .fitnotes backup to import.") }
+    var importSummary by remember { mutableStateOf<Backup?>(null) }
+    var chosenExercise by remember { mutableStateOf<Exercise?>(null) }
+
+    suspend fun reload() {
+        log = withContext(Dispatchers.IO) { store.snapshot() }
+    }
+
+    LaunchedEffect(Unit) { reload() }
+
+    when (destination) {
+        Destination.Import -> {
+            val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+            ) { uri: Uri? ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                importStatus = "Reading backup..."
+                scope.launch {
+                    try {
+                        val backup = withContext(Dispatchers.IO) {
+                            BackupImporter.import(context, uri).also { store.replaceAll(it.toWorkoutLog()) }
+                        }
+                        importSummary = backup
+                        importStatus = "Imported."
+                        reload()
+                    } catch (e: Exception) {
+                        importSummary = null
+                        importStatus = "Import failed: ${e.message}"
+                    }
+                }
+            }
+            Column {
+                ImportContent(status = importStatus, summary = importSummary, onPick = { picker.launch(arrayOf("*/*")) })
+                OutlinedButton(onClick = { destination = Destination.Log }, modifier = Modifier.padding(24.dp)) {
+                    Text("Back to log")
+                }
+            }
+        }
+
+        Destination.Log -> {
+            val days = WorkoutAnalysis.workoutsByDate(log)
+            val names = log.exercises.associate { it.id to it.name }
+            Column {
+                HomeLogContent(days = days, exerciseNames = names, onAddSet = { destination = Destination.PickExercise })
+                OutlinedButton(onClick = { destination = Destination.Import }, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text("Import backup")
+                }
+            }
+        }
+
+        Destination.PickExercise -> {
+            ExercisePickerContent(
+                exercises = log.exercises,
+                onPick = { chosenExercise = it; destination = Destination.EnterSet },
+                onCancel = { destination = Destination.Log },
+            )
+        }
+
+        Destination.EnterSet -> {
+            val exercise = chosenExercise
+            if (exercise == null) {
+                destination = Destination.Log
+            } else {
+                SetEntryContent(
+                    exerciseName = exercise.name,
+                    unit = WeightUnit.KG,
+                    onSave = { valid ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                store.addSet(exercise.id, LocalDate.now(), valid.weight, WeightUnit.KG, valid.reps)
+                            }
+                            reload()
+                            destination = Destination.Log
+                        }
+                    },
+                    onCancel = { destination = Destination.Log },
+                )
+            }
+        }
+    }
+}
+
+/** Lists exercises to pick from before entering a set. */
+@Composable
+fun ExercisePickerContent(exercises: List<Exercise>, onPick: (Exercise) -> Unit, onCancel: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Choose an exercise", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+        if (exercises.isEmpty()) {
+            Text("No exercises yet. Import a backup first.")
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(exercises) { exercise ->
+                Button(onClick = { onPick(exercise) }) { Text(exercise.name) }
+            }
+        }
+        OutlinedButton(onClick = onCancel) { Text("Cancel") }
+    }
+}
