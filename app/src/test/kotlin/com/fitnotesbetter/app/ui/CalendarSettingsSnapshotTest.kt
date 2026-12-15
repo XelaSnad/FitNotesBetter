@@ -25,6 +25,25 @@ class CalendarSettingsSnapshotTest {
                     workoutDates = workouts,
                     firstDayOfWeek = DayOfWeek.MONDAY,
                     onPrevious = {}, onNext = {}, onBack = {},
+                    today = LocalDate.of(2026, 12, 15),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun calendarSelectedDay() {
+        val workouts = setOf(LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 14))
+        paparazzi.snapshot {
+            FitNotesTheme {
+                CalendarContent(
+                    month = YearMonth.of(2026, 12),
+                    workoutDates = workouts,
+                    firstDayOfWeek = DayOfWeek.MONDAY,
+                    onPrevious = {}, onNext = {}, onBack = {},
+                    selectedDay = LocalDate.of(2026, 12, 8),
+                    daySummary = listOf("Bench Press: 80 kg x 8, 80 kg x 8", "Dips: 10 reps x 3"),
+                    today = LocalDate.of(2026, 12, 15),
                 )
             }
         }
