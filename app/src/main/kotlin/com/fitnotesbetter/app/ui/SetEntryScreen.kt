@@ -1,5 +1,20 @@
 package com.fitnotesbetter.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,62 +60,63 @@ fun SetEntryContent(
     var durationText by remember { mutableStateOf("") }
     var errors by remember { mutableStateOf<TypedSetErrors?>(null) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(exerciseName, style = MaterialTheme.typography.headlineSmall)
-        if (type.usesWeight) {
-            OutlinedTextField(
-                value = weightText,
-                onValueChange = { weightText = it },
-                label = { Text("Weight (${unit.symbol})") },
-                isError = errors?.weight != null,
-                supportingText = { errors?.weight?.let { Text(it) } },
-                singleLine = true,
-            )
+    fun bump(text: String, delta: Double, min: Double = 0.0): String {
+        val v = (text.trim().replace(',', '.').toDoubleOrNull() ?: 0.0) + delta
+        val r = maxOf(min, v)
+        return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString()
+    }
+    val weightStep = if (unit == WeightUnit.KG) 2.5 else 5.0
+
+    @Composable
+    fun Field(label: String, value: String, error: String?, onChange: (String) -> Unit, step: Double? = null) {
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text(label.uppercase(), color = FnColors.Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (step != null) StepButton("-") { onChange(bump(value, -step)); errors = null }
+                OutlinedTextField(
+                    value = value, onValueChange = { onChange(it) }, singleLine = true, isError = error != null,
+                    textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
+                    modifier = Modifier.weight(1f),
+                )
+                if (step != null) StepButton("+") { onChange(bump(value, step)); errors = null }
+            }
+            if (error != null) Text(error, color = FnColors.Red, fontSize = 12.sp)
         }
-        if (type.usesReps) {
-            OutlinedTextField(
-                value = repsText,
-                onValueChange = { repsText = it },
-                label = { Text("Reps") },
-                isError = errors?.reps != null,
-                supportingText = { errors?.reps?.let { Text(it) } },
-                singleLine = true,
-            )
-        }
-        if (type.usesDistance) {
-            OutlinedTextField(
-                value = distanceText,
-                onValueChange = { distanceText = it },
-                label = { Text("Distance") },
-                isError = errors?.distance != null,
-                supportingText = { errors?.distance?.let { Text(it) } },
-                singleLine = true,
-            )
-        }
-        if (type.usesTime) {
-            OutlinedTextField(
-                value = durationText,
-                onValueChange = { durationText = it },
-                label = { Text("Time (m:ss, h:mm:ss or minutes)") },
-                isError = errors?.duration != null,
-                supportingText = { errors?.duration?.let { Text(it) } },
-                singleLine = true,
-            )
-        }
-        if (type.usesWeight && type.usesReps) {
-            previousSet?.let { (w, r) ->
-                OutlinedButton(onClick = { weightText = w; repsText = r; errors = null }) {
-                    Text("Copy previous set ($w x $r)")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar(title = exerciseName, subtitle = "Add set", onBack = onCancel)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (type.usesWeight) Field("Weight (${unit.symbol})", weightText, errors?.weight, { weightText = it }, weightStep)
+            if (type.usesReps) Field("Reps", repsText, errors?.reps, { repsText = it }, 1.0)
+            if (type.usesDistance) Field("Distance", distanceText, errors?.distance, { distanceText = it })
+            if (type.usesTime) Field("Time (m:ss, h:mm:ss or minutes)", durationText, errors?.duration, { durationText = it })
+            if (type.usesWeight && type.usesReps) {
+                previousSet?.let { (w, r) ->
+                    Box(Modifier.padding(16.dp)) {
+                        androidx.compose.material3.OutlinedButton(onClick = { weightText = w; repsText = r; errors = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Copy previous set ($w x $r)")
+                        }
+                    }
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FnButton("Cancel", onCancel, Modifier.weight(1f), color = FnColors.LightTextSecondary)
+            FnButton("Save set", {
                 val (valid, newErrors) = TypedSetInput.validate(type, weightText, repsText, distanceText, durationText)
                 errors = newErrors
                 if (valid != null) onSave(valid)
-            }) { Text("Save set") }
-            OutlinedButton(onClick = onCancel) { Text("Cancel") }
+            }, Modifier.weight(1f), color = FnColors.Green)
         }
     }
+}
+
+@Composable
+private fun StepButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(52.dp).clip(RoundedCornerShape(4.dp)).background(FnColors.Blue).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
 }
