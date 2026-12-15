@@ -18,10 +18,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitnotesbetter.core.model.LoggedSet
@@ -46,9 +50,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Workout log home screen. With [selectedDate] set it shows one day with previous/next arrows
- * (like a paged diary); otherwise it lists every day, newest first. The search icon filters
- * by exercise name across all days. Stateless apart from the search box, so tests can render it.
+ * Workout log home screen, kept deliberately simple: an app bar (calendar, add, overflow menu), a day strip with
+ * previous/next arrows and a blue underline, then that day's sets. An empty day shows "Workout Log Empty" with
+ * "Start New Workout" and "Copy Previous Workout" at the bottom. [menuItems] fill the overflow menu.
+ * The search icon filters by exercise name across all days. Stateless apart from the search box.
  */
 @Composable
 fun HomeLogContent(
@@ -59,16 +64,20 @@ fun HomeLogContent(
     exerciseTypes: Map<Long, com.fitnotesbetter.core.model.ExerciseType> = emptyMap(),
     selectedDate: LocalDate? = null,
     onDateChange: (LocalDate) -> Unit = {},
-    onMenu: (() -> Unit)? = null,
     onOpenCalendar: () -> Unit = {},
     categoryColors: Map<Long, Color> = emptyMap(),
     initialQuery: String? = null,
     workoutBanner: String? = null,
     onWorkoutBanner: () -> Unit = {},
+    menuItems: List<Pair<String, () -> Unit>> = emptyList(),
+    onStartNewWorkout: () -> Unit = onAddSet,
+    onCopyPrevious: (() -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf(initialQuery ?: "") }
     var searching by remember { mutableStateOf(initialQuery != null) }
+    var menuOpen by remember { mutableStateOf(false) }
     val today = LocalDate.now()
+    val dark = isDarkScheme()
     val shownDays = when {
         searching && query.isNotBlank() -> days.map { (d, sets) ->
             d to sets.filter { (exerciseNames[it.exerciseId] ?: "").contains(query, ignoreCase = true) }
@@ -76,108 +85,139 @@ fun HomeLogContent(
         selectedDate != null -> listOf(selectedDate to (days.firstOrNull { it.first == selectedDate }?.second ?: emptyList()))
         else -> days
     }
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            if (searching) {
-                Row(Modifier.fillMaxWidth().background(FnColors.Blue).height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Default.Close, "Close search", tint = Color.White) }
-                    TextField(
-                        value = query, onValueChange = { query = it }, singleLine = true,
-                        placeholder = { Text("Search workouts by exercise", color = Color.White.copy(alpha = 0.7f)) },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                            focusedIndicatorColor = Color.White, unfocusedIndicatorColor = Color.White.copy(alpha = 0.5f),
-                            cursorColor = Color.White,
-                        ),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            } else {
-                FnTopBar(
-                    title = if (selectedDate != null) dayTitle(selectedDate, today) else "Workout log",
-                    subtitle = selectedDate?.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH)),
-                    navigation = if (onMenu != null) { { IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, "Menu", tint = Color.White) } } } else null,
-                    actions = {
-                        if (selectedDate != null) {
-                            IconButton(onClick = { onDateChange(selectedDate.minusDays(1)) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", tint = Color.White) }
-                            IconButton(onClick = { onDateChange(selectedDate.plusDays(1)) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", tint = Color.White) }
-                        }
-                        IconButton(onClick = onOpenCalendar) { Icon(Icons.Default.DateRange, "Calendar", tint = Color.White) }
-                        IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
-                    },
+    val dayIsEmpty = shownDays.all { it.second.isEmpty() }
+    Column(Modifier.fillMaxSize()) {
+        if (searching) {
+            Row(Modifier.fillMaxWidth().background(barColor()).height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Default.Close, "Close search", tint = Color.White) }
+                TextField(
+                    value = query, onValueChange = { query = it }, singleLine = true,
+                    placeholder = { Text("Search workouts by exercise", color = Color.White.copy(alpha = 0.7f)) },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent,
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedIndicatorColor = Color.White, unfocusedIndicatorColor = Color.White.copy(alpha = 0.5f),
+                        cursorColor = Color.White,
+                    ),
+                    modifier = Modifier.weight(1f),
                 )
             }
-            if (!searching && workoutBanner != null) {
-                Row(
-                    Modifier.fillMaxWidth().background(FnColors.Green).clickable(onClick = onWorkoutBanner).height(52.dp).padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(workoutBanner, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White)
-                }
-            }
-            if (shownDays.all { it.second.isEmpty() }) {
-                Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(
-                        if (searching && query.isNotBlank()) "No workouts match \"$query\"." else "No workout logged for this day.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 16.sp,
-                    )
-                    if (!searching) Text("Tap + to add an exercise.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-                }
-            } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    for ((date, sets) in shownDays) {
-                        if (sets.isEmpty()) continue
-                        if (selectedDate == null || searching) {
-                            item(key = "h$date") {
-                                Box(Modifier.clickable { onDateChange(date) }) { FnSectionHeader(dayTitle(date, today) + "  ·  " + date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))) }
-                            }
-                        }
-                        val byExercise = sets.groupBy { it.exerciseId }
-                        for ((exerciseId, exSets) in byExercise) {
-                            item(key = "e$date-$exerciseId") {
-                                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-                                    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        CategoryDot(categoryColors[exerciseId] ?: FnColors.Blue, 12.dp)
-                                        Text(exerciseNames[exerciseId] ?: "Unknown exercise", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                    }
-                                    exSets.forEachIndexed { i, set ->
-                                        Row(
-                                            Modifier.fillMaxWidth().clickable { onToggleComplete(set.id, !set.isComplete) }.padding(horizontal = 16.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Text("${i + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(start = 22.dp, end = 14.dp))
-                                            Text(
-                                                com.fitnotesbetter.core.format.SetFormat.describe(
-                                                    set, exerciseTypes[exerciseId] ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS,
-                                                ),
-                                                fontSize = 16.sp, modifier = Modifier.weight(1f),
-                                            )
-                                            if (set.isComplete) {
-                                                Box(Modifier.size(22.dp).clip(CircleShape).background(FnColors.Green), contentAlignment = Alignment.Center) {
-                                                    Icon(Icons.Default.Check, "Done", tint = Color.White, modifier = Modifier.size(15.dp))
-                                                }
-                                            } else {
-                                                Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
-                                            }
-                                        }
-                                    }
-                                    androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
-                                }
+        } else {
+            FnTopBar(
+                title = "FitNotes",
+                actions = {
+                    IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
+                    IconButton(onClick = onOpenCalendar) { Icon(Icons.Default.DateRange, "Calendar", tint = Color.White) }
+                    IconButton(onClick = onAddSet) { Icon(Icons.Default.Add, "Add exercise", tint = Color.White) }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, "More", tint = Color.White) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            menuItems.forEach { (label, action) ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = { menuOpen = false; action() })
                             }
                         }
                     }
-                    item { Box(Modifier.height(88.dp)) }
+                },
+            )
+            if (selectedDate != null) {
+                Column(Modifier.fillMaxWidth().background(if (dark) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { onDateChange(selectedDate.minusDays(1)) }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous day", tint = FnColors.Holo, modifier = Modifier.size(32.dp))
+                        }
+                        Text(
+                            dayTitle(selectedDate, today).uppercase() + if (selectedDate != today) "  ·  " + selectedDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)) else "",
+                            modifier = Modifier.weight(1f).clickable(onClick = onOpenCalendar), textAlign = TextAlign.Center,
+                            fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        IconButton(onClick = { onDateChange(selectedDate.plusDays(1)) }) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next day", tint = FnColors.Holo, modifier = Modifier.size(32.dp))
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(FnColors.Holo))
                 }
             }
         }
-        if (!searching) {
-            Box(
-                Modifier.align(Alignment.BottomEnd).padding(20.dp).size(56.dp).clip(CircleShape).background(FnColors.Blue).clickable(onClick = onAddSet),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Default.Add, "Add exercise", tint = Color.White, modifier = Modifier.size(28.dp)) }
+        if (!searching && workoutBanner != null) {
+            Row(
+                Modifier.fillMaxWidth().background(FnColors.GreenDark).clickable(onClick = onWorkoutBanner).height(44.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(workoutBanner, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White)
+            }
         }
+        if (dayIsEmpty) {
+            Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (searching && query.isNotBlank()) "No workouts match \"$query\"" else "Workout Log Empty",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 26.sp, fontWeight = FontWeight.Light,
+                    )
+                }
+                if (!searching) {
+                    BigAction(Icons.Default.Add, "Start New Workout", onStartNewWorkout)
+                    if (onCopyPrevious != null) BigAction(Icons.Default.Refresh, "Copy Previous Workout", onCopyPrevious)
+                    Box(Modifier.height(20.dp))
+                }
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+                for ((date, sets) in shownDays) {
+                    if (sets.isEmpty()) continue
+                    if (selectedDate == null || searching) {
+                        item(key = "h$date") {
+                            Box(Modifier.clickable { onDateChange(date) }) { FnSectionHeader(dayTitle(date, today) + "  ·  " + date.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))) }
+                        }
+                    }
+                    val byExercise = sets.groupBy { it.exerciseId }
+                    for ((exerciseId, exSets) in byExercise) {
+                        item(key = "e$date-$exerciseId") {
+                            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+                                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    CategoryDot(categoryColors[exerciseId] ?: FnColors.Blue, 12.dp)
+                                    Text(exerciseNames[exerciseId] ?: "Unknown exercise", fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                                }
+                                exSets.forEachIndexed { i, set ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { onToggleComplete(set.id, !set.isComplete) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text("${i + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(start = 22.dp, end = 14.dp))
+                                        Text(
+                                            com.fitnotesbetter.core.format.SetFormat.describe(
+                                                set, exerciseTypes[exerciseId] ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS,
+                                            ),
+                                            fontSize = 16.sp, modifier = Modifier.weight(1f),
+                                        )
+                                        if (set.isComplete) {
+                                            Box(Modifier.size(22.dp).clip(CircleShape).background(FnColors.Green), contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.Check, "Done", tint = Color.White, modifier = Modifier.size(15.dp))
+                                            }
+                                        } else {
+                                            Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+                                        }
+                                    }
+                                }
+                                androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+                            }
+                        }
+                    }
+                }
+                item { Box(Modifier.height(24.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BigAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Column(
+        Modifier.clickable(onClick = onClick).padding(horizontal = 32.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, null, tint = FnColors.Holo, modifier = Modifier.size(40.dp))
+        Text(label, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

@@ -46,7 +46,11 @@ import com.fitnotesbetter.core.progress.TimePeriod
 /** Progress graph and rep-max grid for one exercise. Stateless: the caller holds the selection. */
 @Composable
 fun AnalysisContent(log: WorkoutLog, selectedExerciseId: Long?, onSelect: (Long) -> Unit, onBack: () -> Unit) {
-    val selected = log.exercises.firstOrNull { it.id == selectedExerciseId }
+    val mostLogged = remember(log) {
+        log.sets.groupingBy { it.exerciseId }.eachCount().maxByOrNull { it.value }?.key
+    }
+    val selected = log.exercises.firstOrNull { it.id == (selectedExerciseId ?: mostLogged) } ?: log.exercises.firstOrNull()
+    var choosing by remember { mutableStateOf(false) }
     var graphType by remember { mutableStateOf(GraphType.ESTIMATED_1RM) }
     var timePeriod by remember { mutableStateOf(TimePeriod.ALL) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -56,14 +60,24 @@ fun AnalysisContent(log: WorkoutLog, selectedExerciseId: Long?, onSelect: (Long)
             if (log.exercises.isEmpty()) {
                 item { FnListRow("No exercises yet.") }
             }
-            log.exercises.forEach { exercise: Exercise ->
+            if (selected != null) {
+                item(key = "chooser") {
+                    FnListRow(
+                        selected.name, subtitle = if (choosing) "Tap an exercise below" else "Tap to change exercise",
+                        dotColor = categoryColor(maxOf(0, log.categories.indexOfFirst { it.id == selected.categoryId })),
+                        onClick = { choosing = !choosing },
+                        trailing = { Text(if (choosing) "CLOSE" else "CHANGE", color = FnColors.Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                    )
+                }
+            }
+            (if (choosing) log.exercises else emptyList()).forEach { exercise: Exercise ->
                 item(key = "ex${exercise.id}") {
                     val cat = log.categories.indexOfFirst { it.id == exercise.categoryId }
                     val isSel = exercise.id == selected?.id
                     FnListRow(
                         exercise.name,
                         dotColor = categoryColor(if (cat < 0) 0 else cat),
-                        onClick = { onSelect(exercise.id) },
+                        onClick = { onSelect(exercise.id); choosing = false },
                         trailing = { if (isSel) Text("SELECTED", color = FnColors.Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                     )
                 }
