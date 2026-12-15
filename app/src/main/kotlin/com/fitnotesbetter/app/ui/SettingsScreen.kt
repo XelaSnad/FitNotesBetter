@@ -1,24 +1,37 @@
 package com.fitnotesbetter.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fitnotesbetter.core.model.WeightUnit
 import com.fitnotesbetter.core.settings.AppSettings
+import com.fitnotesbetter.core.settings.AppTheme
 import java.time.DayOfWeek
 
-/** Settings screen: weight unit and first day of the week. Stateless; changes go through [onChange]. */
+/** Preferences-style settings list. Stateless; changes go through [onChange]. */
 @Composable
 fun SettingsContent(
     settings: AppSettings,
@@ -34,81 +47,88 @@ fun SettingsContent(
     exportStatus: String? = null,
     onBack: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar("Settings", onBack = onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            FnSectionHeader("General")
+            ChoiceRow(
+                "Weight unit", "Used for every weight you log",
+                WeightUnit.entries.map { it.symbol to (it == settings.weightUnit) },
+            ) { i -> onChange(settings.copy(weightUnit = WeightUnit.entries[i])) }
+            val days = listOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY)
+            ChoiceRow(
+                "First day of the week", "Where the calendar week starts",
+                days.map { (if (it == DayOfWeek.MONDAY) "Mon" else "Sun") to (it == settings.firstDayOfWeek) },
+            ) { i -> onChange(settings.copy(firstDayOfWeek = days[i])) }
+            val themes = listOf(AppTheme.SYSTEM to "System", AppTheme.LIGHT to "Light", AppTheme.DARK to "Dark")
+            ChoiceRow(
+                "Theme", "Follow the device or force light or dark",
+                themes.map { it.second to (it.first == settings.theme) },
+            ) { i -> onChange(settings.copy(theme = themes[i].first)) }
+            val rests = listOf(60, 90, 120, 180)
+            ChoiceRow(
+                "Default rest timer", "Starts after you log a set",
+                rests.map { "${it}s" to (it == settings.restSeconds) },
+            ) { i -> onChange(settings.copy(restSeconds = rests[i])) }
 
-        Text("Weight unit", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WeightUnit.entries.forEach { unit ->
-                val label = unit.symbol
-                if (unit == settings.weightUnit) {
-                    Button(onClick = {}) { Text(label) }
-                } else {
-                    OutlinedButton(onClick = { onChange(settings.copy(weightUnit = unit)) }) { Text(label) }
-                }
-            }
-        }
-
-        Text("First day of the week", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY).forEach { day ->
-                val label = if (day == DayOfWeek.MONDAY) "Monday" else "Sunday"
-                if (day == settings.firstDayOfWeek) {
-                    Button(onClick = {}) { Text(label) }
-                } else {
-                    OutlinedButton(onClick = { onChange(settings.copy(firstDayOfWeek = day)) }) { Text(label) }
-                }
-            }
-        }
-
-        Text("Theme", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(com.fitnotesbetter.core.settings.AppTheme.SYSTEM to "System",
-                com.fitnotesbetter.core.settings.AppTheme.LIGHT to "Light",
-                com.fitnotesbetter.core.settings.AppTheme.DARK to "Dark").forEach { (theme, label) ->
-                if (theme == settings.theme) {
-                    Button(onClick = {}) { Text(label) }
-                } else {
-                    OutlinedButton(onClick = { onChange(settings.copy(theme = theme)) }) { Text(label) }
-                }
-            }
-        }
-
-        Text("Default rest timer", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(60, 90, 120, 180).forEach { seconds ->
-                if (seconds == settings.restSeconds) {
-                    Button(onClick = {}) { Text("${seconds}s") }
-                } else {
-                    OutlinedButton(onClick = { onChange(settings.copy(restSeconds = seconds)) }) { Text("${seconds}s") }
-                }
-            }
-        }
-
-        Text("Data", style = MaterialTheme.typography.titleMedium)
-        Button(onClick = onExport) { Text("Export .fitnotes backup") }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onExportWorkoutCsv) { Text("Export workouts CSV") }
-            OutlinedButton(onClick = onImportWorkoutCsv) { Text("Import workouts CSV") }
-        }
-        OutlinedButton(onClick = onExportMeasurementsCsv) { Text("Export measurements CSV") }
-
-        Text("Automatic backup", style = MaterialTheme.typography.titleMedium)
-        Text(
-            if (autoBackupFolder == null) "Off. Choose a folder to save a backup there once a day."
-            else "Daily backup to $autoBackupFolder",
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onChooseAutoBackupFolder) { Text(if (autoBackupFolder == null) "Choose folder" else "Change folder") }
+            FnSectionHeader("Backup")
+            SwitchRow(
+                "Automatic backup",
+                if (autoBackupFolder == null) "Off. Save a backup to a folder once a day"
+                else "Daily backup to $autoBackupFolder",
+                checked = autoBackupFolder != null,
+            ) { if (it) onChooseAutoBackupFolder() else onTurnOffAutoBackup() }
             if (autoBackupFolder != null) {
-                OutlinedButton(onClick = onTurnOffAutoBackup) { Text("Turn off") }
+                FnListRow("Change backup folder", subtitle = "Currently $autoBackupFolder", onClick = onChooseAutoBackupFolder)
+            }
+            FnListRow("Export backup", subtitle = "Save everything as a .fitnotes file", onClick = onExport)
+
+            FnSectionHeader("Data")
+            FnListRow("Export workouts CSV", subtitle = "One row per logged set", onClick = onExportWorkoutCsv)
+            FnListRow("Import workouts CSV", subtitle = "Add sets from a CSV file", onClick = onImportWorkoutCsv)
+            FnListRow("Export measurements CSV", subtitle = "Body weight and measurements", onClick = onExportMeasurementsCsv)
+            exportStatus?.let {
+                Text(it, fontSize = 13.sp, color = FnColors.Blue, modifier = Modifier.padding(16.dp))
+            }
+            Column(Modifier.height(24.dp)) {}
+        }
+    }
+}
+
+/** Preference row with a title, a one-line summary, and a flat segmented choice underneath. */
+@Composable
+private fun ChoiceRow(title: String, summary: String, options: List<Pair<String, Boolean>>, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text(title, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(summary, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                options.forEachIndexed { i, (label, selected) ->
+                    val shape = RoundedCornerShape(3.dp)
+                    Text(
+                        label,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.clip(shape)
+                            .background(if (selected) FnColors.Blue else Color.Transparent)
+                            .border(1.dp, if (selected) FnColors.Blue else MaterialTheme.colorScheme.outline, shape)
+                            .clickable { onSelect(i) }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
             }
         }
-        exportStatus?.let { Text(it) }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
+    }
+}
 
-        OutlinedButton(onClick = onBack) { Text("Back to log") }
+@Composable
+private fun SwitchRow(title: String, summary: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+    FnListRow(title, subtitle = summary, onClick = { onToggle(!checked) }) {
+        Switch(
+            checked = checked, onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(checkedTrackColor = FnColors.Blue, checkedThumbColor = Color.White),
+        )
     }
 }

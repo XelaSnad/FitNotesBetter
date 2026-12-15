@@ -3,6 +3,11 @@ package com.fitnotesbetter.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
@@ -10,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -76,19 +79,33 @@ fun WorkoutTimerContent(
     onFinish: () -> Unit,
     onDone: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxWidth().padding(24.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        when {
-            workout == null -> {
-                Text("Workout timer", style = MaterialTheme.typography.headlineMedium)
-                Button(onClick = onStartFree) { Text("Start workout") }
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar(
+            when {
+                workout == null -> "Workout timer"
+                workout.isFinished -> "Workout complete"
+                else -> workout.plannedTitle ?: "Workout"
+            },
+        )
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            when {
+                workout == null -> {
+                    BigDigits("0:00", FnColors.LightTextSecondary)
+                    Column(Modifier.padding(horizontal = 16.dp)) { FnButton("Start workout", onStartFree, Modifier.fillMaxWidth(), FnColors.Green) }
+                }
+                workout.isFinished -> WorkoutSummary(workout, onDone)
+                else -> ActiveWorkoutPanel(workout, nowMillis, error, onAddSet, onFinish)
             }
-            workout.isFinished -> WorkoutSummary(workout, onDone)
-            else -> ActiveWorkoutPanel(workout, nowMillis, error, onAddSet, onFinish)
         }
     }
+}
+
+@Composable
+private fun BigDigits(text: String, color: androidx.compose.ui.graphics.Color = FnColors.Blue) {
+    Text(
+        text, fontSize = 72.sp, fontWeight = FontWeight.Light, color = color,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+    )
 }
 
 @Composable
@@ -99,24 +116,20 @@ private fun ActiveWorkoutPanel(
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
 ) {
-    Text(workout.plannedTitle ?: "Workout", style = MaterialTheme.typography.headlineMedium)
-    Text(formatElapsed(workout.elapsedMillis(nowMillis)), style = MaterialTheme.typography.displayMedium)
+    BigDigits(formatElapsed(workout.elapsedMillis(nowMillis)))
 
     workout.exercises.forEach { ex ->
-        Text(ex.name, style = MaterialTheme.typography.titleMedium)
-        if (ex.sets.isEmpty()) {
-            Text("No sets yet", style = MaterialTheme.typography.bodyMedium)
-        }
+        FnSectionHeader(ex.name)
+        if (ex.sets.isEmpty()) FnListRow("No sets yet")
         ex.sets.forEachIndexed { i, set ->
-            Text("Set ${i + 1}: ${set.reps} reps × ${"%.1f".format(set.weight)} ${set.unit.symbol}")
+            FnListRow("Set ${i + 1}", trailing = {
+                Text("${set.reps} x ${"%.1f".format(set.weight)} ${set.unit.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
+            })
         }
     }
 
-    HorizontalDivider()
     AddSetForm(onAddSet = onAddSet, error = error)
-    HorizontalDivider()
-
-    Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) { Text("Finish workout") }
+    Column(Modifier.padding(16.dp)) { FnButton("Finish workout", onFinish, Modifier.fillMaxWidth(), FnColors.Red) }
 }
 
 @Composable
@@ -125,36 +138,37 @@ private fun AddSetForm(onAddSet: (String, Int, Double) -> Unit, error: String?) 
     var reps by remember { mutableStateOf("") }
     var weight by remember { mutableStateOf("") }
 
-    Text("Add a set", style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(
-        value = name,
-        onValueChange = { name = it },
-        label = { Text("Exercise, e.g. Close-grip bench press") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FnSectionHeader("Add a set")
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         OutlinedTextField(
-            value = reps,
-            onValueChange = { reps = it.filter(Char::isDigit) },
-            label = { Text("Reps") },
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Exercise, e.g. Close-grip bench press") },
             singleLine = true,
-            modifier = Modifier.width(120.dp),
+            modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
-            value = weight,
-            onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
-            label = { Text("Weight (kg)") },
-            singleLine = true,
-            modifier = Modifier.width(160.dp),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = reps,
+                onValueChange = { reps = it.filter(Char::isDigit) },
+                label = { Text("Reps") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = weight,
+                onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
+                label = { Text("Weight (kg)") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+        FnButton("Add set", { onAddSet(name, reps.toIntOrNull() ?: 0, weight.toDoubleOrNull() ?: -1.0) })
     }
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Button(
-        onClick = {
-            onAddSet(name, reps.toIntOrNull() ?: 0, weight.toDoubleOrNull() ?: -1.0)
-        },
-    ) { Text("Add set") }
 }
 
 @Composable
@@ -162,21 +176,19 @@ private fun WorkoutSummary(workout: ActiveWorkout, onDone: () -> Unit) {
     val volume = workout.totalVolumeKg
     val equivalent: AnimalEquivalent? = AnimalEquivalents.pick(volume)
 
-    Text("Workout complete", style = MaterialTheme.typography.headlineMedium)
-    Text("Time: ${formatElapsed(workout.elapsedMillis(0L))}")
-    Text("Total lifted: ${"%.0f".format(volume)} kg")
+    BigDigits(formatElapsed(workout.elapsedMillis(0L)))
+    FnSectionHeader("Summary")
+    FnListRow("Total lifted", trailing = {
+        Text("${"%.0f".format(volume)} kg", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
+    })
     if (equivalent != null) {
-        Text(
+        FnListRow(
             "You lifted ${equivalent.count} ${equivalent.animal.name}",
-            style = MaterialTheme.typography.titleLarge,
-        )
-        Text(
-            "${equivalent.animal.name} weighs about ${"%.0f".format(equivalent.animal.averageKg)} kg on average.",
-            style = MaterialTheme.typography.bodyMedium,
+            subtitle = "${equivalent.animal.name} weighs about ${"%.0f".format(equivalent.animal.averageKg)} kg on average",
         )
     } else {
-        Text("No weight lifted, so there is no animal to compare yet.")
+        FnListRow("No weight lifted yet", subtitle = "Nothing to compare to an animal")
     }
-    Spacer(Modifier.height(8.dp))
-    Button(onClick = onDone) { Text("Done") }
+    Spacer(Modifier.height(16.dp))
+    Column(Modifier.padding(horizontal = 16.dp)) { FnButton("Done", onDone, Modifier.fillMaxWidth()) }
 }
