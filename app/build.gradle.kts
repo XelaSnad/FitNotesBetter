@@ -15,7 +15,7 @@ android {
         minSdk = 26 // java.time in core needs API 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.3.0"
     }
 
     buildFeatures {
