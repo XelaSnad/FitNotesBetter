@@ -39,6 +39,13 @@ class HomeLogSnapshotTest {
     }
 
     @Test
+    fun homeLogStartWorkoutBanner() {
+        paparazzi.snapshot {
+            FitNotesTheme { HomeLogContent(days, names, onAddSet = {}, selectedDate = LocalDate.of(2026, 8, 8), onMenu = {}, workoutBanner = "Start workout") }
+        }
+    }
+
+    @Test
     fun homeLogSearch() {
         paparazzi.snapshot { FitNotesTheme { HomeLogContent(days, names, onAddSet = {}, initialQuery = "bench") } }
     }
