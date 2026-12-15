@@ -2,7 +2,13 @@ package com.fitnotesbetter.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -134,9 +140,12 @@ fun WorkoutTimerContent(
         )
         return
     }
-    Box(Modifier.fillMaxSize()) {
+    val finishedPage = workout?.isFinished == true
+    Box(
+        Modifier.fillMaxSize().let { if (finishedPage) it.background(MaterialTheme.colorScheme.surface).statusBarsPadding() else it },
+    ) {
     Column(Modifier.fillMaxSize()) {
-        FnTopBar(
+        if (!finishedPage) FnTopBar(
             onBack = onBack,
             title =
             when {
@@ -253,58 +262,127 @@ private fun AddSetForm(
 private fun WorkoutSummaryPage(workout: ActiveWorkout, personalBests: List<PersonalBest>, onDone: () -> Unit) {
     val summary: WorkoutSummary = workout.summary()
     val equivalent: AnimalEquivalent? = AnimalEquivalents.pick(summary.totalVolumeKg)
+    val liftedText = "${formatKg(summary.totalVolumeKg)} kg"
 
-    BigDigits(formatElapsed(summary.durationMillis))
-
-    FnSectionHeader("Workout summary")
-    SummaryRow("Exercises", summary.exercises.size.toString())
-    SummaryRow("Sets", summary.totalSets.toString())
-    SummaryRow("Reps", summary.totalReps.toString())
-    SummaryRow("Total lifted", "${WorkoutAnalysis.formatWeight(summary.totalVolumeKg)} kg")
-
-    if (summary.exercises.isNotEmpty()) {
-        FnSectionHeader("Exercises")
-        summary.exercises.forEach { ex ->
-            FnListRow(
-                ex.name,
-                subtitle = "${ex.sets} ${if (ex.sets == 1) "set" else "sets"}, ${ex.reps} reps, top ${WorkoutAnalysis.formatWeight(ex.topWeightKg)} kg",
-                trailing = {
-                    Text("${WorkoutAnalysis.formatWeight(ex.volumeKg)} kg", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        if (equivalent != null) {
+            AnimalIllustration(equivalent.animal.name, equivalent.count)
+            val plural = if (equivalent.count == 1) equivalent.animal.name else equivalent.animal.plural
+            Text("Congratulations!", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) { append("You lifted ") }
+                    withStyle(SpanStyle(color = FnColors.Blue)) { append("${equivalent.count} $plural") }
                 },
+                fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            )
+            Text(
+                "You lifted $liftedText during this workout. ${indefinite(equivalent.animal.name)} weighs " +
+                    "${formatKg(equivalent.animal.averageKg)} kg on average!",
+                fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, lineHeight = 22.sp,
+            )
+        } else {
+            Text("Workout complete", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+            Text(
+                "No weight was logged, so there is no animal to compare to this time.",
+                fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
         }
-    }
 
-    if (personalBests.isNotEmpty()) {
-        FnSectionHeader("Personal bests")
-        personalBests.forEach { pb ->
-            FnListRow(
-                pb.exerciseName,
-                subtitle = "${pb.kind.label}, was ${WorkoutAnalysis.formatWeight(pb.previousKg)} kg",
-                trailing = {
-                    Text("${WorkoutAnalysis.formatWeight(pb.valueKg)} kg", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.GreenDark)
-                },
-            )
+        SummaryCard("WORKOUT SUMMARY") {
+            CardRow("Duration", formatElapsed(summary.durationMillis))
+            CardRow("Exercises", summary.exercises.size.toString())
+            CardRow("Sets", summary.totalSets.toString())
+            CardRow("Reps", summary.totalReps.toString())
+            CardRow("Total lifted (kg)", formatKg(summary.totalVolumeKg))
         }
-    }
 
-    FnSectionHeader("Animal comparison")
-    if (equivalent != null) {
-        FnListRow(
-            "You lifted ${equivalent.label()}",
-            subtitle = "${equivalent.animal.name} weighs about ${WorkoutAnalysis.formatWeight(equivalent.animal.averageKg)} kg on average",
-        )
-    } else {
-        FnListRow("No weight lifted yet", subtitle = "Nothing to compare to an animal")
+        if (personalBests.isNotEmpty()) PersonalBestsCard(personalBests)
+
+        if (summary.exercises.isNotEmpty()) {
+            SummaryCard("EXERCISES") {
+                summary.exercises.forEach { ex ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(ex.name, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                "${ex.sets} ${if (ex.sets == 1) "set" else "sets"}, ${ex.reps} reps, top ${formatKg(ex.topWeightKg)} kg",
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text("${formatKg(ex.volumeKg)} kg", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+
+        FnButton("Done", onDone, Modifier.fillMaxWidth())
     }
-    Spacer(Modifier.height(16.dp))
-    Column(Modifier.padding(horizontal = 16.dp)) { FnButton("Done", onDone, Modifier.fillMaxWidth()) }
-    Spacer(Modifier.height(16.dp))
+}
+
+private fun formatKg(kg: Double): String {
+    val whole = Math.round(kg)
+    return if (kg >= 10 || kg == whole.toDouble()) "%,d".format(whole) else WorkoutAnalysis.formatWeight(kg)
+}
+
+/** "A Rhino", "An Elephant". Used in the sentence about the animal's average weight. */
+private fun indefinite(name: String): String =
+    (if (name.first().lowercaseChar() in "aeiou") "An " else "A ") + name
+
+@Composable
+private fun SummaryCard(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(6.dp))
+        content()
+    }
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String) {
-    FnListRow(label, trailing = { Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue) })
+private fun CardRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** The second card on the finish page: how many records the session set, with a flame in the corner. */
+@Composable
+private fun PersonalBestsCard(personalBests: List<PersonalBest>) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier.fillMaxWidth().clip(shape).background(Color(0xFFFFF4E5)).border(1.dp, Color(0xFFFFD699), shape),
+    ) {
+        FlameIcon(Modifier.align(Alignment.TopEnd).padding(14.dp), size = 30.dp)
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("PERSONAL BESTS", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Color(0xFF7A4B00))
+            Text(
+                if (personalBests.size == 1) "1 personal best" else "${personalBests.size} personal bests",
+                fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3B2A12),
+            )
+            Spacer(Modifier.height(6.dp))
+            personalBests.forEach { pb ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(pb.exerciseName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3B2A12))
+                        Text("${pb.kind.label}, was ${formatKg(pb.previousKg)} kg", fontSize = 13.sp, color = Color(0xFF7A6A55))
+                    }
+                    Text("${formatKg(pb.valueKg)} kg", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD35400))
+                }
+            }
+        }
+    }
 }
 
 /**
