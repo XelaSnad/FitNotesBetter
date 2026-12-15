@@ -4,32 +4,38 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fitnotesbetter.core.model.Backup
 
 /** Import screen. Stateless so screenshot tests can render it with sample data. */
 @Composable
 fun ImportContent(status: String, summary: Backup?, onPick: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("FitNotes Better", style = MaterialTheme.typography.headlineMedium)
-        Button(onClick = onPick) { Text("Import FitNotes backup") }
-        Text(status, style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar("FitNotes Better")
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FnButton("Import FitNotes backup", onPick)
+            Text(status, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         summary?.let { b ->
-            Text("Categories: ${b.categories.size}")
-            Text("Exercises: ${b.exercises.size}")
-            Text("Logged sets: ${b.sets.size}")
-            Text("Weight unit: ${b.weightUnit.symbol}")
+            FnSectionHeader("Backup contents")
+            FnListRow("Categories", trailing = { Count(b.categories.size.toString()) })
+            FnListRow("Exercises", trailing = { Count(b.exercises.size.toString()) })
+            FnListRow("Logged sets", trailing = { Count(b.sets.size.toString()) })
+            FnListRow("Weight unit", trailing = { Count(b.weightUnit.symbol) })
             if (b.skippedTables.isNotEmpty()) {
-                Text("Not imported yet: " + b.skippedTables.entries.joinToString { "${it.key} (${it.value})" })
+                FnListRow(
+                    "Not imported yet",
+                    subtitle = b.skippedTables.entries.joinToString { "${it.key} (${it.value})" },
+                )
             }
         }
     }
 }
+
+@Composable
+private fun Count(text: String) = Text(text, fontSize = 16.sp, color = FnColors.Blue)

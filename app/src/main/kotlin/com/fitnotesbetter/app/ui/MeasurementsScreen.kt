@@ -1,15 +1,14 @@
 package com.fitnotesbetter.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,12 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fitnotesbetter.core.analysis.WorkoutAnalysis
 import com.fitnotesbetter.core.measure.MeasurementInput
-import com.fitnotesbetter.core.measure.MeasurementType
 import com.fitnotesbetter.core.measure.MeasurementUnit
 import com.fitnotesbetter.core.model.WorkoutLog
+import com.fitnotesbetter.core.progress.SeriesPoint
 
 /**
  * Body measurements: define types (waist, neck, ...), record readings, and see the latest of each.
@@ -43,89 +44,84 @@ fun MeasurementsContent(
     var valueText by remember { mutableStateOf("") }
     var valueError by remember { mutableStateOf<String?>(null) }
     val latest = MeasurementInput.latestByType(log.measurementRecords)
+    val surface = MaterialTheme.colorScheme.surface
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Measurements", style = MaterialTheme.typography.headlineSmall) }
-
-        items(log.measurementTypes) { type: MeasurementType ->
-            val last = latest[type.id]
-            val text = last?.let { "${WorkoutAnalysis.formatWeight(it.value)} ${type.unit.symbol} on ${it.date}" } ?: "no readings"
-            Text("${type.name}: $text")
-        }
-
-        item {
-            Text("Add a measurement", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                value = newName,
-                onValueChange = { newName = it; nameError = null },
-                label = { Text("Name, such as Waist") },
-                isError = nameError != null,
-                supportingText = { nameError?.let { Text(it) } },
-                singleLine = true,
-            )
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MeasurementUnit.entries.forEach { unit ->
-                    OutlinedButton(onClick = { newUnit = unit }) {
-                        Text(if (unit == newUnit) "[${unit.symbol}]" else unit.symbol)
-                    }
-                }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        FnTopBar("Measurements", onBack = onBack)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            FnSectionHeader("Latest")
+            if (log.measurementTypes.isEmpty()) FnListRow("No measurements yet.")
+            log.measurementTypes.forEachIndexed { i, type ->
+                val last = latest[type.id]
+                FnListRow(
+                    type.name,
+                    subtitle = last?.date?.toString() ?: "no readings",
+                    dotColor = categoryColor(i),
+                    onClick = { selectedTypeId = type.id },
+                    trailing = {
+                        if (last != null) Text(
+                            "${WorkoutAnalysis.formatWeight(last.value)} ${type.unit.symbol}",
+                            fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue,
+                        )
+                    },
+                )
             }
-        }
-        item {
-            Button(onClick = {
-                nameError = MeasurementInput.validateName(newName)
-                if (nameError == null) {
-                    onAddType(newName.trim(), newUnit)
-                    newName = ""
-                }
-            }) { Text("Add measurement") }
-        }
 
-        if (log.measurementTypes.isNotEmpty()) {
-            item {
+            if (log.measurementTypes.isNotEmpty()) {
                 val chosen = log.measurementTypes.firstOrNull { it.id == selectedTypeId }
                 val points = log.measurementRecords
                     .filter { it.typeId == selectedTypeId }
                     .sortedBy { it.date }
-                    .map { com.fitnotesbetter.core.progress.SeriesPoint(it.date, it.value) }
-                Text("Trend: ${chosen?.name ?: ""} (${chosen?.unit?.symbol ?: ""})", style = MaterialTheme.typography.titleMedium)
-                LineChart(points)
-            }
-            item { Text("Record a reading", style = MaterialTheme.typography.titleMedium) }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    log.measurementTypes.forEach { t ->
-                        OutlinedButton(onClick = { selectedTypeId = t.id }) {
-                            Text(if (t.id == selectedTypeId) "[${t.name}]" else t.name)
+                    .map { SeriesPoint(it.date, it.value) }
+                FnSectionHeader("Trend: ${chosen?.name ?: ""} (${chosen?.unit?.symbol ?: ""})")
+                Column(Modifier.fillMaxWidth().background(surface).padding(bottom = 12.dp)) {
+                    FnTabChips(log.measurementTypes.map { it.id to it.name }, selectedTypeId, { selectedTypeId = it })
+                    LineChart(points, Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                }
+
+                FnSectionHeader("Record a reading")
+                Column(Modifier.fillMaxWidth().background(surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = valueText,
+                        onValueChange = { valueText = it; valueError = null },
+                        label = { Text("Value") },
+                        isError = valueError != null,
+                        supportingText = { valueError?.let { Text(it) } },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FnButton("Save reading", onClick = {
+                        val (value, err) = MeasurementInput.validateValue(valueText)
+                        valueError = err
+                        val typeId = selectedTypeId
+                        if (value != null && typeId != null) {
+                            onAddRecord(typeId, value)
+                            valueText = ""
                         }
-                    }
+                    })
                 }
             }
-            item {
+
+            FnSectionHeader("Add a measurement")
+            Column(Modifier.fillMaxWidth().background(surface).padding(bottom = 16.dp)) {
                 OutlinedTextField(
-                    value = valueText,
-                    onValueChange = { valueText = it; valueError = null },
-                    label = { Text("Value") },
-                    isError = valueError != null,
-                    supportingText = { valueError?.let { Text(it) } },
+                    value = newName,
+                    onValueChange = { newName = it; nameError = null },
+                    label = { Text("Name, such as Waist") },
+                    isError = nameError != null,
+                    supportingText = { nameError?.let { Text(it) } },
                     singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 )
-            }
-            item {
-                Button(onClick = {
-                    val (value, err) = MeasurementInput.validateValue(valueText)
-                    valueError = err
-                    val typeId = selectedTypeId
-                    if (value != null && typeId != null) {
-                        onAddRecord(typeId, value)
-                        valueText = ""
+                FnTabChips(MeasurementUnit.entries.map { it to it.symbol }, newUnit, { newUnit = it })
+                FnButton("Add measurement", modifier = Modifier.padding(start = 16.dp, top = 8.dp), onClick = {
+                    nameError = MeasurementInput.validateName(newName)
+                    if (nameError == null) {
+                        onAddType(newName.trim(), newUnit)
+                        newName = ""
                     }
-                }) { Text("Save reading") }
+                })
             }
         }
-
-        item { Column { OutlinedButton(onClick = onBack) { Text("Back to log") } } }
     }
 }

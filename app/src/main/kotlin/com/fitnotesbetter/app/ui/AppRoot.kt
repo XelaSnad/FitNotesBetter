@@ -1,6 +1,12 @@
 package com.fitnotesbetter.app.ui
 
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -152,6 +158,7 @@ fun AppRoot(
     var restTimer by remember { mutableStateOf<com.fitnotesbetter.core.rest.RestTimer?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
+    var logDate by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(restTimer) {
         while (restTimer?.isRunning(System.currentTimeMillis()) == true) {
             nowMillis = System.currentTimeMillis()
@@ -209,7 +216,35 @@ fun AppRoot(
         Destination.Log -> {
             val days = WorkoutAnalysis.workoutsByDate(log)
             val names = log.exercises.associate { it.id to it.name }
-            Column {
+            val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+            val categoryIndex = log.categories.withIndex().associate { it.value.id to it.index }
+            val colors = log.exercises.associate { it.id to categoryColor(categoryIndex[it.categoryId] ?: 0) }
+            val go: (Destination) -> Unit = { d -> scope.launch { drawerState.close() }; destination = d }
+            androidx.compose.material3.ModalNavigationDrawer(
+                drawerState = drawerState,
+                drawerContent = {
+                    androidx.compose.material3.ModalDrawerSheet {
+                        Column(Modifier.fillMaxWidth().background(FnColors.Blue).padding(20.dp)) {
+                            Text("FitNotes Better", color = androidx.compose.ui.graphics.Color.White, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                            Text("Workout log", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
+                        }
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
+                            listOf(
+                                "Workout" to Destination.Log, "Calendar" to Destination.Calendar, "Exercises" to Destination.Exercises,
+                                "Routines" to Destination.Routines, "Analysis" to Destination.Analysis, "Breakdown" to Destination.Breakdown,
+                                "Strength scores" to Destination.Strength, "Goals" to Destination.Goals, "Body weight" to Destination.BodyWeight,
+                                "Measurements" to Destination.Measurements, "Tools" to Destination.Calculators, "Barbells and plates" to Destination.Equipment,
+                                "Import backup" to Destination.Import, "Settings" to Destination.Settings,
+                            ).forEach { (label, d) ->
+                                androidx.compose.material3.NavigationDrawerItem(
+                                    label = { Text(label) }, selected = d == Destination.Log, onClick = { go(d) },
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                },
+            ) {
                 HomeLogContent(
                     days = days,
                     exerciseNames = names,
@@ -221,22 +256,12 @@ fun AppRoot(
                         }
                     },
                     exerciseTypes = log.exercises.associate { it.id to it.type },
+                    selectedDate = logDate,
+                    onDateChange = { logDate = it },
+                    onMenu = { scope.launch { drawerState.open() } },
+                    onOpenCalendar = { destination = Destination.Calendar },
+                    categoryColors = colors,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-                    OutlinedButton(onClick = { destination = Destination.Exercises }) { Text("Exercises") }
-                    OutlinedButton(onClick = { destination = Destination.BodyWeight }) { Text("Body") }
-                    OutlinedButton(onClick = { destination = Destination.Calendar }) { Text("Calendar") }
-                    OutlinedButton(onClick = { destination = Destination.Settings }) { Text("Settings") }
-                    OutlinedButton(onClick = { destination = Destination.Routines }) { Text("Routines") }
-                    OutlinedButton(onClick = { destination = Destination.Analysis }) { Text("Analysis") }
-                    OutlinedButton(onClick = { destination = Destination.Breakdown }) { Text("Breakdown") }
-                    OutlinedButton(onClick = { destination = Destination.Measurements }) { Text("Measure") }
-                    OutlinedButton(onClick = { destination = Destination.Calculators }) { Text("Tools") }
-                    OutlinedButton(onClick = { destination = Destination.Goals }) { Text("Goals") }
-                    OutlinedButton(onClick = { destination = Destination.Strength }) { Text("Strength") }
-                    OutlinedButton(onClick = { destination = Destination.Equipment }) { Text("Bars") }
-                    OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
-                }
             }
         }
 
@@ -515,6 +540,7 @@ fun AppRoot(
         Destination.PickExercise -> {
             ExercisePickerContent(
                 exercises = log.exercises,
+                categories = log.categories,
                 onPick = { chosenExercise = it; suggestedWeight = null; destination = Destination.EnterSet },
                 onCancel = { destination = Destination.Log },
             )
@@ -555,20 +581,27 @@ fun AppRoot(
     }
 }
 
-/** Lists exercises to pick from before entering a set. */
+/** Lists exercises to pick from before entering a set, grouped by category with live search. */
 @Composable
-fun ExercisePickerContent(exercises: List<Exercise>, onPick: (Exercise) -> Unit, onCancel: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Choose an exercise", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
-        if (exercises.isEmpty()) {
-            Text("No exercises yet. Import a backup first.")
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(exercises) { exercise ->
-                Button(onClick = { onPick(exercise) }) { Text(exercise.name) }
+fun ExercisePickerContent(exercises: List<Exercise>, onPick: (Exercise) -> Unit, onCancel: () -> Unit, categories: List<com.fitnotesbetter.core.model.Category> = emptyList()) {
+    var query by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar(title = "Choose exercise", onBack = onCancel)
+        androidx.compose.material3.OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search exercises") },
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+        )
+        val shown = exercises.filter { it.name.contains(query, ignoreCase = true) }
+        if (shown.isEmpty()) Text("No exercises found.", modifier = Modifier.padding(16.dp))
+        val catIndex = categories.withIndex().associate { it.value.id to it.index }
+        LazyColumn {
+            shown.groupBy { it.categoryId }.forEach { (cid, list) ->
+                item(key = "c$cid") { FnSectionHeader(categories.firstOrNull { it.id == cid }?.name ?: "Other") }
+                items(list.sortedBy { it.name }, key = { it.id }) { e ->
+                    FnListRow(e.name, dotColor = categoryColor(catIndex[cid] ?: 0), onClick = { onPick(e) })
+                }
             }
         }
-        OutlinedButton(onClick = onCancel) { Text("Cancel") }
     }
 }
 
