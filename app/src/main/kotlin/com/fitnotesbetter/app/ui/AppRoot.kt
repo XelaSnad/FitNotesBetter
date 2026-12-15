@@ -1,5 +1,6 @@
 package com.fitnotesbetter.app.ui
 
+import com.fitnotesbetter.core.workout.toPriorSets
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,7 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout, Goals, Strength, Equipment }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout, Goals, Strength, Equipment, WorkoutTimer }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -158,6 +159,11 @@ fun AppRoot(
     var restTimer by remember { mutableStateOf<com.fitnotesbetter.core.rest.RestTimer?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
+    var activeWorkout by remember { mutableStateOf<com.fitnotesbetter.core.workout.ActiveWorkout?>(null) }
+    var timerNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activeWorkout) {
+        while (activeWorkout?.isFinished == false) { timerNow = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+    }
     var logDate by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(restTimer) {
         while (restTimer?.isRunning(System.currentTimeMillis()) == true) {
@@ -230,7 +236,7 @@ fun AppRoot(
                         }
                         Column(Modifier.verticalScroll(rememberScrollState())) {
                             listOf(
-                                "Workout" to Destination.Log, "Calendar" to Destination.Calendar, "Exercises" to Destination.Exercises,
+                                "Workout" to Destination.Log, "Workout timer" to Destination.WorkoutTimer, "Calendar" to Destination.Calendar, "Exercises" to Destination.Exercises,
                                 "Routines" to Destination.Routines, "Analysis" to Destination.Analysis, "Breakdown" to Destination.Breakdown,
                                 "Strength scores" to Destination.Strength, "Goals" to Destination.Goals, "Body weight" to Destination.BodyWeight,
                                 "Measurements" to Destination.Measurements, "Tools" to Destination.Calculators, "Barbells and plates" to Destination.Equipment,
@@ -261,8 +267,25 @@ fun AppRoot(
                     onMenu = { scope.launch { drawerState.open() } },
                     onOpenCalendar = { destination = Destination.Calendar },
                     categoryColors = colors,
+                    workoutBanner = activeWorkout.let { w ->
+                        when {
+                            w == null -> "Start workout"
+                            w.isFinished -> "Workout complete: see summary"
+                            else -> "Workout in progress  " + com.fitnotesbetter.core.workout.formatElapsed(w.elapsedMillis(timerNow))
+                        }
+                    },
+                    onWorkoutBanner = { destination = Destination.WorkoutTimer },
                 )
             }
+        }
+
+        Destination.WorkoutTimer -> {
+            WorkoutTimerScreen(
+                workout = activeWorkout,
+                onWorkoutChange = { activeWorkout = it },
+                onBack = { destination = Destination.Log },
+                history = remember(log) { log.toPriorSets() },
+            )
         }
 
         Destination.Exercises -> {
