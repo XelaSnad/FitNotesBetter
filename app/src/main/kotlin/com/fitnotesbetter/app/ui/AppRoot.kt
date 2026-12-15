@@ -164,7 +164,18 @@ fun AppRoot(
         log = withContext(Dispatchers.IO) { store.snapshot() }
     }
 
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(Unit) {
+        // A fresh install starts with FitNotes' default exercises, so the app is usable without an import.
+        withContext(Dispatchers.IO) {
+            if (!settingsStore.defaultsSeeded()) {
+                if (com.fitnotesbetter.core.catalog.DefaultCatalog.isEmpty(store)) {
+                    com.fitnotesbetter.core.catalog.DefaultCatalog.seed(store)
+                }
+                settingsStore.markDefaultsSeeded()
+            }
+        }
+        reload()
+    }
 
     when (destination) {
         Destination.Import -> {

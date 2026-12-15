@@ -21,6 +21,13 @@ class SettingsStore(context: Context) {
         prefs.edit().putString("auto_backup_folder", uri).apply()
     }
 
+    /** True once the default categories and exercises were added (or skipped because data existed). */
+    fun defaultsSeeded(): Boolean = prefs.getBoolean("defaults_seeded", false)
+
+    fun markDefaultsSeeded() {
+        prefs.edit().putBoolean("defaults_seeded", true).apply()
+    }
+
     fun save(settings: AppSettings) {
         prefs.edit()
             .putString("weight_unit", settings.weightUnit.symbol)
