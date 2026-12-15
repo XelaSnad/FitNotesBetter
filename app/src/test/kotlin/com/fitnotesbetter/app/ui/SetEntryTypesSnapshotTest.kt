@@ -27,4 +27,23 @@ class SetEntryTypesSnapshotTest {
             }
         }
     }
+
+    @Test
+    fun weightAndTimeWithLoggedSets() {
+        paparazzi.snapshot {
+            FitNotesTheme(darkTheme = true) {
+                SetEntryContent(
+                    exerciseName = "Bar hang", unit = WeightUnit.KG, type = ExerciseType.WEIGHT_AND_TIME,
+                    loggedSets = listOf("0 kg x 0:45", "10 kg x 0:30"), onSave = {}, onCancel = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun weightAndDistanceEntry() {
+        paparazzi.snapshot {
+            FitNotesTheme { SetEntryContent(exerciseName = "Walking lunges", unit = WeightUnit.KG, type = ExerciseType.WEIGHT_AND_DISTANCE, onSave = {}, onCancel = {}) }
+        }
+    }
 }

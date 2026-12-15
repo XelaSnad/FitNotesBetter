@@ -19,7 +19,7 @@ class AppSettingsTest {
         assertEquals(AppTheme.DARK, s.theme)
         assertEquals(120, s.restSeconds)
         assertEquals(AppSettings.DEFAULT_REST_SECONDS, AppSettings.from(null, null, restSeconds = 0).restSeconds)
-        assertEquals(AppTheme.SYSTEM, AppSettings.from(null, null, theme = "PURPLE").theme)
+        assertEquals(AppTheme.DARK, AppSettings.from(null, null, theme = "PURPLE").theme)
     }
 
     @Test

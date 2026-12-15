@@ -19,7 +19,7 @@ enum class AppTheme {
 data class AppSettings(
     val weightUnit: WeightUnit = WeightUnit.KG,
     val firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
-    val theme: AppTheme = AppTheme.SYSTEM,
+    val theme: AppTheme = AppTheme.DARK,
     /** Default rest period in seconds, between 1 and 1800. */
     val restSeconds: Int = DEFAULT_REST_SECONDS,
 ) {
@@ -37,7 +37,7 @@ data class AppSettings(
         ): AppSettings = AppSettings(
             weightUnit = unit?.let { WeightUnit.fromSymbol(it) } ?: WeightUnit.KG,
             firstDayOfWeek = runCatching { DayOfWeek.valueOf(firstDay ?: "") }.getOrDefault(DayOfWeek.MONDAY),
-            theme = runCatching { AppTheme.valueOf(theme ?: "") }.getOrDefault(AppTheme.SYSTEM),
+            theme = runCatching { AppTheme.valueOf(theme ?: "") }.getOrDefault(AppTheme.DARK),
             restSeconds = restSeconds?.takeIf { it in MIN_REST_SECONDS..MAX_REST_SECONDS } ?: DEFAULT_REST_SECONDS,
         )
     }

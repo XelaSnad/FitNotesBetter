@@ -52,6 +52,8 @@ fun SetEntryContent(
     /** The last set for this exercise as (weight, reps) text in [unit]. Shows a copy button when not null. */
     previousSet: Pair<String, String>? = null,
     onSave: (TypedSet) -> Unit,
+    /** Sets already logged for this exercise on the day, shown under the form. Saving keeps the form open for the next set. */
+    loggedSets: List<String> = emptyList(),
     onCancel: () -> Unit,
 ) {
     var weightText by remember { mutableStateOf(initialWeight) }
@@ -86,12 +88,16 @@ fun SetEntryContent(
     }
 
     Column(Modifier.fillMaxSize()) {
-        FnTopBar(title = exerciseName, subtitle = "Add set", onBack = onCancel)
+        FnTopBar(title = exerciseName, subtitle = if (loggedSets.isEmpty()) "Add set" else "${loggedSets.size} set${if (loggedSets.size == 1) "" else "s"} logged", onBack = onCancel)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (type.usesWeight) Field("Weight (${unit.symbol})", weightText, errors?.weight, { weightText = it }, weightStep)
             if (type.usesReps) Field("Reps", repsText, errors?.reps, { repsText = it }, 1.0)
             if (type.usesDistance) Field("Distance", distanceText, errors?.distance, { distanceText = it })
             if (type.usesTime) Field("Time (m:ss, h:mm:ss or minutes)", durationText, errors?.duration, { durationText = it })
+            if (loggedSets.isNotEmpty()) {
+                FnSectionHeader("Logged today")
+                loggedSets.forEachIndexed { i, text -> FnListRow("${i + 1}.  $text") }
+            }
             if (type.usesWeight && type.usesReps) {
                 previousSet?.let { (w, r) ->
                     Box(Modifier.padding(16.dp)) {
@@ -103,8 +109,8 @@ fun SetEntryContent(
             }
         }
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FnButton("Cancel", onCancel, Modifier.weight(1f), color = FnColors.LightTextSecondary)
-            FnButton("Save set", {
+            FnButton("Done", onCancel, Modifier.weight(1f), color = FnColors.LightTextSecondary)
+            FnButton(if (loggedSets.isEmpty()) "Save set" else "Save set ${loggedSets.size + 1}", {
                 val (valid, newErrors) = TypedSetInput.validate(type, weightText, repsText, distanceText, durationText)
                 errors = newErrors
                 if (valid != null) onSave(valid)

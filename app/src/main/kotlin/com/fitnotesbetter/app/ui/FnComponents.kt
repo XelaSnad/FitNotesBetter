@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,14 @@ import androidx.compose.ui.unit.sp
  * Shared building blocks that give every screen the FitNotes look: a solid blue action bar,
  * flat white list rows separated by hairlines, small upper-case section headers, coloured category dots.
  */
+
+/** True when the active colour scheme is the dark one. */
+@Composable
+fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/** Action bar colour: blue in the light theme, near-black grey in the dark theme (as in FitNotes). */
+@Composable
+fun barColor(): Color = if (isDarkScheme()) Color(0xFF2B2B2B) else FnColors.Blue
 
 /** Solid blue action bar. [navigation] is usually a menu or back button, [actions] sit at the end. */
 @Composable
@@ -45,7 +54,7 @@ fun FnTopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
-        modifier.fillMaxWidth().background(FnColors.Blue).height(56.dp).padding(horizontal = 4.dp),
+        modifier.fillMaxWidth().background(barColor()).height(56.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {

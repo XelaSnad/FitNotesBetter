@@ -220,63 +220,70 @@ fun AppRoot(
         }
 
         Destination.Log -> {
-            val days = WorkoutAnalysis.workoutsByDate(log)
-            val names = log.exercises.associate { it.id to it.name }
-            val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
-            val categoryIndex = log.categories.withIndex().associate { it.value.id to it.index }
-            val colors = log.exercises.associate { it.id to categoryColor(categoryIndex[it.categoryId] ?: 0) }
-            val go: (Destination) -> Unit = { d -> scope.launch { drawerState.close() }; destination = d }
-            androidx.compose.material3.ModalNavigationDrawer(
-                drawerState = drawerState,
-                drawerContent = {
-                    androidx.compose.material3.ModalDrawerSheet {
-                        Column(Modifier.fillMaxWidth().background(FnColors.Blue).padding(20.dp)) {
-                            Text("FitNotes Better", color = androidx.compose.ui.graphics.Color.White, fontSize = 22.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                            Text("Workout log", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
-                        }
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
-                            listOf(
-                                "Workout" to Destination.Log, "Workout timer" to Destination.WorkoutTimer, "Calendar" to Destination.Calendar, "Exercises" to Destination.Exercises,
-                                "Routines" to Destination.Routines, "Analysis" to Destination.Analysis, "Breakdown" to Destination.Breakdown,
-                                "Strength scores" to Destination.Strength, "Goals" to Destination.Goals, "Body weight" to Destination.BodyWeight,
-                                "Measurements" to Destination.Measurements, "Tools" to Destination.Calculators, "Barbells and plates" to Destination.Equipment,
-                                "Import backup" to Destination.Import, "Settings" to Destination.Settings,
-                            ).forEach { (label, d) ->
-                                androidx.compose.material3.NavigationDrawerItem(
-                                    label = { Text(label) }, selected = d == Destination.Log, onClick = { go(d) },
-                                    modifier = Modifier.padding(horizontal = 8.dp),
-                                )
-                            }
-                        }
+            val days = remember(log) { WorkoutAnalysis.workoutsByDate(log) }
+            val names = remember(log) { log.exercises.associate { it.id to it.name } }
+            val types = remember(log) { log.exercises.associate { it.id to it.type } }
+            val colors = remember(log) {
+                val categoryIndex = log.categories.withIndex().associate { it.value.id to it.index }
+                log.exercises.associate { it.id to categoryColor(categoryIndex[it.categoryId] ?: 0) }
+            }
+            val previousDay = remember(days, logDate) { days.firstOrNull { it.first < logDate && it.second.isNotEmpty() } }
+            val todayEmpty = days.none { it.first == logDate }
+            HomeLogContent(
+                days = days,
+                exerciseNames = names,
+                onAddSet = { destination = Destination.PickExercise },
+                onToggleComplete = { setId, complete ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.setComplete(setId, complete) }
+                        reload()
                     }
                 },
-            ) {
-                HomeLogContent(
-                    days = days,
-                    exerciseNames = names,
-                    onAddSet = { destination = Destination.PickExercise },
-                    onToggleComplete = { setId, complete ->
+                exerciseTypes = types,
+                selectedDate = logDate,
+                onDateChange = { logDate = it },
+                onOpenCalendar = { destination = Destination.Calendar },
+                categoryColors = colors,
+                workoutBanner = activeWorkout?.let { w ->
+                    if (w.isFinished) "Workout complete: see summary"
+                    else "Workout in progress  " + com.fitnotesbetter.core.workout.formatElapsed(w.elapsedMillis(timerNow))
+                },
+                onWorkoutBanner = { destination = Destination.WorkoutTimer },
+                menuItems = listOf(
+                    "Workout timer" to { destination = Destination.WorkoutTimer },
+                    "Exercises" to { destination = Destination.Exercises },
+                    "Routines" to { destination = Destination.Routines },
+                    "Analysis" to { destination = Destination.Analysis },
+                    "Breakdown" to { destination = Destination.Breakdown },
+                    "Strength scores" to { destination = Destination.Strength },
+                    "Goals" to { destination = Destination.Goals },
+                    "Body weight" to { destination = Destination.BodyWeight },
+                    "Measurements" to { destination = Destination.Measurements },
+                    "Tools" to { destination = Destination.Calculators },
+                    "Barbells and plates" to { destination = Destination.Equipment },
+                    "Import backup" to { destination = Destination.Import },
+                    "Settings" to { destination = Destination.Settings },
+                ),
+                onStartNewWorkout = {
+                    if (activeWorkout == null && logDate == LocalDate.now()) {
+                        activeWorkout = com.fitnotesbetter.core.workout.ActiveWorkout.startFree(System.currentTimeMillis())
+                    }
+                    destination = Destination.PickExercise
+                },
+                onCopyPrevious = if (todayEmpty && previousDay != null) {
+                    {
+                        val source = previousDay.second
                         scope.launch {
-                            withContext(Dispatchers.IO) { store.setComplete(setId, complete) }
+                            withContext(Dispatchers.IO) {
+                                source.forEach { st ->
+                                    store.addSet(st.exerciseId, logDate, st.weight, st.unit, st.reps, st.distance, st.durationSeconds)
+                                }
+                            }
                             reload()
                         }
-                    },
-                    exerciseTypes = log.exercises.associate { it.id to it.type },
-                    selectedDate = logDate,
-                    onDateChange = { logDate = it },
-                    onMenu = { scope.launch { drawerState.open() } },
-                    onOpenCalendar = { destination = Destination.Calendar },
-                    categoryColors = colors,
-                    workoutBanner = activeWorkout.let { w ->
-                        when {
-                            w == null -> "Start workout"
-                            w.isFinished -> "Workout complete: see summary"
-                            else -> "Workout in progress  " + com.fitnotesbetter.core.workout.formatElapsed(w.elapsedMillis(timerNow))
-                        }
-                    },
-                    onWorkoutBanner = { destination = Destination.WorkoutTimer },
-                )
-            }
+                    }
+                } else null,
+            )
         }
 
         Destination.WorkoutTimer -> {
@@ -592,14 +599,15 @@ fun AppRoot(
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 store.addSet(
-                                    exercise.id, LocalDate.now(), valid.weight, exercise.weightUnit ?: settings.weightUnit, valid.reps,
+                                    exercise.id, logDate, valid.weight, exercise.weightUnit ?: settings.weightUnit, valid.reps,
                                     valid.distance, valid.durationSeconds,
                                 )
                             }
                             reload()
-                            destination = Destination.Log
                         }
                     },
+                    loggedSets = log.sets.filter { it.exerciseId == exercise.id && it.date == logDate }.sortedBy { it.id }
+                        .map { com.fitnotesbetter.core.format.SetFormat.describe(it, exercise.type) },
                     onCancel = { destination = Destination.Log },
                 )
             }
