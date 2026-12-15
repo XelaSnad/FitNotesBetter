@@ -287,6 +287,7 @@ fun AppRoot(
                 history = remember(log) { log.toPriorSets() },
                 exercises = log.exercises,
                 categories = log.categories,
+                unit = settings.weightUnit,
             )
         }
 
