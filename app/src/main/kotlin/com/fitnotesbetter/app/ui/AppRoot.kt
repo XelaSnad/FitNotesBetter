@@ -1,5 +1,6 @@
 package com.fitnotesbetter.app.ui
 
+import com.fitnotesbetter.core.workout.toPriorSets
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -283,6 +284,10 @@ fun AppRoot(
                 workout = activeWorkout,
                 onWorkoutChange = { activeWorkout = it },
                 onBack = { destination = Destination.Log },
+                history = remember(log) { log.toPriorSets() },
+                exercises = log.exercises,
+                categories = log.categories,
+                unit = settings.weightUnit,
             )
         }
 
