@@ -34,15 +34,19 @@ import com.fitnotesbetter.core.workout.ActiveWorkout
 import com.fitnotesbetter.core.workout.formatElapsed
 import kotlinx.coroutines.delay
 
-/** Holds the session and ticks the clock once a second while a workout is running. */
+/** Ticks the clock once a second while a workout is running. State is hoisted so it survives leaving the screen. */
 @Composable
-fun WorkoutTimerScreen(clock: () -> Long = { System.currentTimeMillis() }) {
-    var workout by remember { mutableStateOf<ActiveWorkout?>(null) }
+fun WorkoutTimerScreen(
+    workout: ActiveWorkout?,
+    onWorkoutChange: (ActiveWorkout?) -> Unit,
+    onBack: (() -> Unit)? = null,
+    clock: () -> Long = { System.currentTimeMillis() },
+) {
     var now by remember { mutableLongStateOf(clock()) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(workout?.isFinished) {
-        while (workout != null && workout?.isFinished == false) {
+    LaunchedEffect(workout?.isFinished, workout != null) {
+        while (workout != null && workout.isFinished == false) {
             now = clock()
             delay(1_000L)
         }
@@ -53,18 +57,19 @@ fun WorkoutTimerScreen(clock: () -> Long = { System.currentTimeMillis() }) {
         workout = workout,
         nowMillis = now,
         error = error,
-        onStartFree = { workout = ActiveWorkout.startFree(clock()); error = null },
+        onStartFree = { onWorkoutChange(ActiveWorkout.startFree(clock())); error = null },
         onAddSet = { name, reps, weight ->
             val current = workout ?: return@WorkoutTimerContent
             try {
-                workout = current.addSet(name, reps, weight, WeightUnit.KG)
+                onWorkoutChange(current.addSet(name, reps, weight, WeightUnit.KG))
                 error = null
             } catch (e: IllegalArgumentException) {
                 error = e.message
             }
         },
-        onFinish = { workout = workout?.finish(clock()) },
-        onDone = { workout = null; error = null },
+        onFinish = { onWorkoutChange(workout?.finish(clock())) },
+        onDone = { onWorkoutChange(null); error = null },
+        onBack = onBack,
     )
 }
 
@@ -78,9 +83,12 @@ fun WorkoutTimerContent(
     onAddSet: (exerciseName: String, reps: Int, weightKg: Double) -> Unit,
     onFinish: () -> Unit,
     onDone: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxSize()) {
         FnTopBar(
+            onBack = onBack,
+            title =
             when {
                 workout == null -> "Workout timer"
                 workout.isFinished -> "Workout complete"

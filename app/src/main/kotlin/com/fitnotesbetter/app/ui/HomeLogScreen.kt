@@ -63,6 +63,8 @@ fun HomeLogContent(
     onOpenCalendar: () -> Unit = {},
     categoryColors: Map<Long, Color> = emptyMap(),
     initialQuery: String? = null,
+    workoutBanner: String? = null,
+    onWorkoutBanner: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf(initialQuery ?: "") }
     var searching by remember { mutableStateOf(initialQuery != null) }
@@ -105,6 +107,15 @@ fun HomeLogContent(
                         IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
                     },
                 )
+            }
+            if (!searching && workoutBanner != null) {
+                Row(
+                    Modifier.fillMaxWidth().background(FnColors.Green).clickable(onClick = onWorkoutBanner).height(52.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(workoutBanner, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White)
+                }
             }
             if (shownDays.all { it.second.isEmpty() }) {
                 Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
