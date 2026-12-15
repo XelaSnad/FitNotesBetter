@@ -2,14 +2,16 @@ package com.fitnotesbetter.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,75 +48,87 @@ fun EquipmentContent(
     var plateCountText by remember { mutableStateOf("20") }
     var plateError by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onBack) { Text("Back") }
-            Text("Bars and plates", style = MaterialTheme.typography.titleMedium)
-        }
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar(title = "Bars and plates", onBack = onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            FnSectionHeader("Bars")
+            if (barbells.isEmpty()) EmptyNote("No bars yet. The calculator uses 20 kg.")
+            barbells.forEach { bar ->
+                FnListRow(
+                    title = "${exact(bar.weight)} ${bar.unit.symbol}",
+                    trailing = { TextButton(onClick = { onDeleteBarbell(bar.id) }) { Text("DELETE", color = FnColors.Red, fontSize = 13.sp) } },
+                )
+            }
+            FormBlock {
+                OutlinedTextField(
+                    value = barText,
+                    onValueChange = { barText = it; barError = null },
+                    label = { Text("Bar weight (${unit.symbol})") },
+                    isError = barError != null,
+                    supportingText = { barError?.let { Text(it) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FnButton("Add bar", onClick = {
+                    val (weight, error) = EquipmentInput.validateWeight(barText)
+                    barError = error
+                    if (weight != null) {
+                        onAddBarbell(weight)
+                        barText = ""
+                    }
+                })
+            }
 
-        Text("Bars", style = MaterialTheme.typography.titleMedium)
-        if (barbells.isEmpty()) Text("No bars yet. The calculator uses 20 kg.")
-        barbells.forEach { bar ->
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${exact(bar.weight)} ${bar.unit.symbol}")
-                OutlinedButton(onClick = { onDeleteBarbell(bar.id) }) { Text("Delete") }
+            FnSectionHeader("Plates")
+            if (plates.isEmpty()) EmptyNote("No plates yet. The calculator uses its default set.")
+            plates.forEach { plate ->
+                FnListRow(
+                    title = "${exact(plate.weight)} ${plate.unit.symbol} x ${plate.count}",
+                    subtitle = if (plate.enabled) "In use" else "Not in use",
+                    dotColor = if (plate.enabled) FnColors.Green else Color(0xFFBBBBBB),
+                    onClick = { onSetPlateEnabled(plate.id, !plate.enabled) },
+                    trailing = { TextButton(onClick = { onDeletePlate(plate.id) }) { Text("DELETE", color = FnColors.Red, fontSize = 13.sp) } },
+                )
+            }
+            FormBlock {
+                OutlinedTextField(
+                    value = plateWeightText,
+                    onValueChange = { plateWeightText = it; plateError = null },
+                    label = { Text("Plate weight (${unit.symbol})") },
+                    isError = plateError != null,
+                    supportingText = { plateError?.let { Text(it) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = plateCountText,
+                    onValueChange = { plateCountText = it; plateError = null },
+                    label = { Text("How many") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FnButton("Add plate", onClick = {
+                    val (weight, weightError) = EquipmentInput.validateWeight(plateWeightText)
+                    val (count, countError) = EquipmentInput.validateCount(plateCountText)
+                    plateError = weightError ?: countError
+                    if (weight != null && count != null) {
+                        onAddPlate(weight, count)
+                        plateWeightText = ""
+                    }
+                })
             }
         }
-        OutlinedTextField(
-            value = barText,
-            onValueChange = { barText = it; barError = null },
-            label = { Text("Bar weight (${unit.symbol})") },
-            isError = barError != null,
-            supportingText = { barError?.let { Text(it) } },
-            singleLine = true,
-        )
-        Button(onClick = {
-            val (weight, error) = EquipmentInput.validateWeight(barText)
-            barError = error
-            if (weight != null) {
-                onAddBarbell(weight)
-                barText = ""
-            }
-        }) { Text("Add bar") }
-
-        Text("Plates", style = MaterialTheme.typography.titleMedium)
-        if (plates.isEmpty()) Text("No plates yet. The calculator uses its default set.")
-        plates.forEach { plate ->
-            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${exact(plate.weight)} ${plate.unit.symbol} x ${plate.count}")
-                OutlinedButton(onClick = { onSetPlateEnabled(plate.id, !plate.enabled) }) {
-                    Text(if (plate.enabled) "In use" else "Not in use")
-                }
-                OutlinedButton(onClick = { onDeletePlate(plate.id) }) { Text("Delete") }
-            }
-        }
-        OutlinedTextField(
-            value = plateWeightText,
-            onValueChange = { plateWeightText = it; plateError = null },
-            label = { Text("Plate weight (${unit.symbol})") },
-            isError = plateError != null,
-            supportingText = { plateError?.let { Text(it) } },
-            singleLine = true,
-        )
-        OutlinedTextField(
-            value = plateCountText,
-            onValueChange = { plateCountText = it; plateError = null },
-            label = { Text("How many") },
-            singleLine = true,
-        )
-        Button(onClick = {
-            val (weight, weightError) = EquipmentInput.validateWeight(plateWeightText)
-            val (count, countError) = EquipmentInput.validateCount(plateCountText)
-            plateError = weightError ?: countError
-            if (weight != null && count != null) {
-                onAddPlate(weight, count)
-                plateWeightText = ""
-            }
-        }) { Text("Add plate") }
     }
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Text(text, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun FormBlock(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 /** Plate and bar weights keep their decimals, such as 1.25 kg, which formatWeight would round. */

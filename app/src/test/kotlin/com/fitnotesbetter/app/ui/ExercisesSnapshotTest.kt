@@ -5,6 +5,9 @@ import app.cash.paparazzi.Paparazzi
 import com.fitnotesbetter.core.model.Category
 import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.WorkoutLog
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import com.fitnotesbetter.core.model.ExerciseType
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,5 +30,21 @@ class ExercisesSnapshotTest {
     @Test
     fun exercisesGroupedByCategory() {
         paparazzi.snapshot { FitNotesTheme { ExercisesContent(log, onAdd = { _, _, _, _ -> }, onBack = {}) } }
+    }
+
+    @Test
+    fun exercisesFilteredBySearch() {
+        paparazzi.snapshot { FitNotesTheme { ExercisesContent(log, onAdd = { _, _, _, _ -> }, onBack = {}, initialQuery = "press") } }
+    }
+
+    @Test
+    fun exerciseFormInDialog() {
+        paparazzi.snapshot {
+            FitNotesTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(24.dp)) {
+                    ExerciseForm(log, "Bench", {}, "Name already exists", 1, {}, ExerciseType.WEIGHT_AND_REPS, {}, null, {})
+                }
+            }
+        }
     }
 }
