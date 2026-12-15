@@ -1,18 +1,18 @@
 package com.fitnotesbetter.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fitnotesbetter.core.analysis.WorkoutAnalysis
 import com.fitnotesbetter.core.routine.PlannedExercise
 import com.fitnotesbetter.core.routine.Routine
@@ -29,19 +29,42 @@ fun StartWorkoutContent(
     onPick: (PlannedExercise) -> Unit,
     onBack: () -> Unit,
 ) {
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text(routine.name, style = MaterialTheme.typography.headlineSmall) }
-        if (plan.isEmpty()) {
-            item { Text("This routine has no exercises yet.") }
-        }
-        items(plan) { p ->
-            val name = exerciseNames[p.exerciseId] ?: "Unknown exercise"
-            val suggestion = p.suggestedWeight?.let { " (suggest ${WorkoutAnalysis.formatWeight(it)} kg)" } ?: ""
-            Column {
-                Button(onClick = { onPick(p) }) { Text("$name ${p.targetSets} x ${p.targetReps}$suggestion") }
-                Text("  ${p.sectionName}", style = MaterialTheme.typography.labelSmall)
+    val sections = plan.map { it.sectionName }.distinct()
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar(title = routine.name, subtitle = "Start workout", onBack = onBack)
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (plan.isEmpty()) {
+                item {
+                    Text(
+                        "This routine has no exercises yet.",
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp,
+                    )
+                }
+            }
+            sections.forEachIndexed { si, section ->
+                item(key = "h$si") { FnSectionHeader(section) }
+                val rows = plan.filter { it.sectionName == section }
+                run {
+                    items(rows.size) { i ->
+                        val p = rows[i]
+                        FnListRow(
+                            title = exerciseNames[p.exerciseId] ?: "Unknown exercise",
+                            subtitle = "${p.targetSets} x ${p.targetReps}",
+                            dotColor = categoryColor(si),
+                            onClick = { onPick(p) },
+                            trailing = {
+                                p.suggestedWeight?.let {
+                                    Text(
+                                        "${WorkoutAnalysis.formatWeight(it)} kg",
+                                        color = FnColors.Blue, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
-        item { OutlinedButton(onClick = onBack) { Text("Back") } }
     }
 }
