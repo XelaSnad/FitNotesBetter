@@ -285,6 +285,8 @@ fun AppRoot(
                 onWorkoutChange = { activeWorkout = it },
                 onBack = { destination = Destination.Log },
                 history = remember(log) { log.toPriorSets() },
+                exercises = log.exercises,
+                categories = log.categories,
             )
         }
 

@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.fitnotesbetter.core.animals.AnimalEquivalent
 import com.fitnotesbetter.core.animals.AnimalEquivalents
+import com.fitnotesbetter.core.model.Category
+import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.WeightUnit
 import com.fitnotesbetter.core.workout.ActiveWorkout
 import com.fitnotesbetter.core.analysis.WorkoutAnalysis
@@ -49,7 +51,8 @@ import kotlinx.coroutines.delay
 /**
  * Ticks the clock once a second while a workout is running. State is hoisted so it survives leaving the screen.
  * [history] is the user's earlier sets (see `WorkoutLog.toPriorSets()`), used to spot personal bests once the
- * workout is finished.
+ * workout is finished. Sets are logged against [exercises] chosen from the app's exercise picker, so names always
+ * match the stored log.
  */
 @Composable
 fun WorkoutTimerScreen(
@@ -57,6 +60,8 @@ fun WorkoutTimerScreen(
     onWorkoutChange: (ActiveWorkout?) -> Unit,
     onBack: (() -> Unit)? = null,
     history: List<PriorSet> = emptyList(),
+    exercises: List<Exercise> = emptyList(),
+    categories: List<Category> = emptyList(),
     clock: () -> Long = { System.currentTimeMillis() },
 ) {
     val personalBests = remember(workout, history) {
@@ -94,6 +99,8 @@ fun WorkoutTimerScreen(
         personalBests = personalBests,
         showPersonalBests = !popupDismissed,
         onDismissPersonalBests = { popupDismissed = true },
+        exercises = exercises,
+        categories = categories,
     )
 }
 
@@ -111,7 +118,22 @@ fun WorkoutTimerContent(
     personalBests: List<PersonalBest> = emptyList(),
     showPersonalBests: Boolean = false,
     onDismissPersonalBests: () -> Unit = {},
+    exercises: List<Exercise> = emptyList(),
+    categories: List<Category> = emptyList(),
+    initialExercise: String = "",
+    initialPicking: Boolean = false,
 ) {
+    var chosenExercise by remember { mutableStateOf(initialExercise) }
+    var picking by remember { mutableStateOf(initialPicking) }
+    if (picking) {
+        ExercisePickerContent(
+            exercises = exercises,
+            categories = categories,
+            onPick = { chosenExercise = it.name; picking = false },
+            onCancel = { picking = false },
+        )
+        return
+    }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         FnTopBar(
@@ -130,7 +152,7 @@ fun WorkoutTimerContent(
                     Column(Modifier.padding(horizontal = 16.dp)) { FnButton("Start workout", onStartFree, Modifier.fillMaxWidth(), FnColors.Green) }
                 }
                 workout.isFinished -> WorkoutSummaryPage(workout, personalBests, onDone)
-                else -> ActiveWorkoutPanel(workout, nowMillis, error, onAddSet, onFinish)
+                else -> ActiveWorkoutPanel(workout, nowMillis, error, chosenExercise, { picking = true }, onAddSet, onFinish)
             }
         }
     }
@@ -153,6 +175,8 @@ private fun ActiveWorkoutPanel(
     workout: ActiveWorkout,
     nowMillis: Long,
     error: String?,
+    exerciseName: String,
+    onPickExercise: () -> Unit,
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
 ) {
@@ -168,28 +192,33 @@ private fun ActiveWorkoutPanel(
         }
     }
 
-    AddSetForm(onAddSet = onAddSet, error = error)
+    AddSetForm(exerciseName = exerciseName, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error)
     Column(Modifier.padding(16.dp)) { FnButton("Finish workout", onFinish, Modifier.fillMaxWidth(), FnColors.Red) }
 }
 
 @Composable
-private fun AddSetForm(onAddSet: (String, Int, Double) -> Unit, error: String?) {
-    var name by remember { mutableStateOf("") }
+private fun AddSetForm(
+    exerciseName: String,
+    onPickExercise: () -> Unit,
+    onAddSet: (String, Int, Double) -> Unit,
+    error: String?,
+) {
     var reps by remember { mutableStateOf("") }
     var weight by remember { mutableStateOf("") }
 
+    var missingExercise by remember { mutableStateOf(false) }
+
     FnSectionHeader("Add a set")
+    FnListRow(
+        title = exerciseName.ifEmpty { "Choose exercise" },
+        subtitle = "Search by name or browse by category",
+        onClick = onPickExercise,
+        trailing = { Text("CHANGE", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue) },
+    )
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("Exercise, e.g. Close-grip bench press") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = reps,
@@ -206,8 +235,17 @@ private fun AddSetForm(onAddSet: (String, Int, Double) -> Unit, error: String?) 
                 modifier = Modifier.weight(1f),
             )
         }
+        if (missingExercise && exerciseName.isEmpty()) {
+            Text("Choose an exercise first.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+        }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-        FnButton("Add set", { onAddSet(name, reps.toIntOrNull() ?: 0, weight.toDoubleOrNull() ?: -1.0) })
+        FnButton("Add set", {
+            if (exerciseName.isEmpty()) {
+                missingExercise = true
+            } else {
+                onAddSet(exerciseName, reps.toIntOrNull() ?: 0, weight.toDoubleOrNull() ?: -1.0)
+            }
+        })
     }
 }
 
