@@ -46,6 +46,7 @@ import com.fitnotesbetter.core.model.Exercise
 import com.fitnotesbetter.core.model.WeightUnit
 import com.fitnotesbetter.core.workout.ActiveWorkout
 import com.fitnotesbetter.core.analysis.WorkoutAnalysis
+import com.fitnotesbetter.core.workout.KG_PER_LB
 import com.fitnotesbetter.core.workout.PersonalBest
 import com.fitnotesbetter.core.workout.PersonalBests
 import com.fitnotesbetter.core.workout.PriorSet
@@ -68,6 +69,7 @@ fun WorkoutTimerScreen(
     history: List<PriorSet> = emptyList(),
     exercises: List<Exercise> = emptyList(),
     categories: List<Category> = emptyList(),
+    unit: WeightUnit = WeightUnit.KG,
     clock: () -> Long = { System.currentTimeMillis() },
 ) {
     val personalBests = remember(workout, history) {
@@ -93,7 +95,7 @@ fun WorkoutTimerScreen(
         onAddSet = { name, reps, weight ->
             val current = workout ?: return@WorkoutTimerContent
             try {
-                onWorkoutChange(current.addSet(name, reps, weight, WeightUnit.KG))
+                onWorkoutChange(current.addSet(name, reps, weight, unit))
                 error = null
             } catch (e: IllegalArgumentException) {
                 error = e.message
@@ -107,6 +109,7 @@ fun WorkoutTimerScreen(
         onDismissPersonalBests = { popupDismissed = true },
         exercises = exercises,
         categories = categories,
+        unit = unit,
     )
 }
 
@@ -117,7 +120,7 @@ fun WorkoutTimerContent(
     nowMillis: Long,
     error: String?,
     onStartFree: () -> Unit,
-    onAddSet: (exerciseName: String, reps: Int, weightKg: Double) -> Unit,
+    onAddSet: (exerciseName: String, reps: Int, weight: Double) -> Unit,
     onFinish: () -> Unit,
     onDone: () -> Unit,
     onBack: (() -> Unit)? = null,
@@ -128,6 +131,7 @@ fun WorkoutTimerContent(
     categories: List<Category> = emptyList(),
     initialExercise: String = "",
     initialPicking: Boolean = false,
+    unit: WeightUnit = WeightUnit.KG,
 ) {
     var chosenExercise by remember { mutableStateOf(initialExercise) }
     var picking by remember { mutableStateOf(initialPicking) }
@@ -160,13 +164,13 @@ fun WorkoutTimerContent(
                     BigDigits("0:00", FnColors.LightTextSecondary)
                     Column(Modifier.padding(horizontal = 16.dp)) { FnButton("Start workout", onStartFree, Modifier.fillMaxWidth(), FnColors.Green) }
                 }
-                workout.isFinished -> WorkoutSummaryPage(workout, personalBests, onDone)
-                else -> ActiveWorkoutPanel(workout, nowMillis, error, chosenExercise, { picking = true }, onAddSet, onFinish)
+                workout.isFinished -> WorkoutSummaryPage(workout, personalBests, unit, onDone)
+                else -> ActiveWorkoutPanel(workout, nowMillis, error, chosenExercise, unit, { picking = true }, onAddSet, onFinish)
             }
         }
     }
     if (workout?.isFinished == true && showPersonalBests && personalBests.isNotEmpty()) {
-        PersonalBestPopup(personalBests, onDismissPersonalBests)
+        PersonalBestPopup(personalBests, unit, onDismissPersonalBests)
     }
     }
 }
@@ -185,6 +189,7 @@ private fun ActiveWorkoutPanel(
     nowMillis: Long,
     error: String?,
     exerciseName: String,
+    unit: WeightUnit,
     onPickExercise: () -> Unit,
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
@@ -201,13 +206,14 @@ private fun ActiveWorkoutPanel(
         }
     }
 
-    AddSetForm(exerciseName = exerciseName, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error)
+    AddSetForm(exerciseName = exerciseName, unit = unit, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error)
     Column(Modifier.padding(16.dp)) { FnButton("Finish workout", onFinish, Modifier.fillMaxWidth(), FnColors.Red) }
 }
 
 @Composable
 private fun AddSetForm(
     exerciseName: String,
+    unit: WeightUnit,
     onPickExercise: () -> Unit,
     onAddSet: (String, Int, Double) -> Unit,
     error: String?,
@@ -239,7 +245,7 @@ private fun AddSetForm(
             OutlinedTextField(
                 value = weight,
                 onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
-                label = { Text("Weight (kg)") },
+                label = { Text("Weight (${unit.symbol})") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
@@ -259,10 +265,10 @@ private fun AddSetForm(
 }
 
 @Composable
-private fun WorkoutSummaryPage(workout: ActiveWorkout, personalBests: List<PersonalBest>, onDone: () -> Unit) {
+private fun WorkoutSummaryPage(workout: ActiveWorkout, personalBests: List<PersonalBest>, unit: WeightUnit, onDone: () -> Unit) {
     val summary: WorkoutSummary = workout.summary()
     val equivalent: AnimalEquivalent? = AnimalEquivalents.pick(summary.totalVolumeKg)
-    val liftedText = "${formatKg(summary.totalVolumeKg)} kg"
+    val liftedText = "${formatIn(unit, summary.totalVolumeKg)} ${unit.symbol}"
 
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 24.dp, bottom = 24.dp),
@@ -282,7 +288,7 @@ private fun WorkoutSummaryPage(workout: ActiveWorkout, personalBests: List<Perso
             )
             Text(
                 "You lifted $liftedText during this workout. ${indefinite(equivalent.animal.name)} weighs " +
-                    "${formatKg(equivalent.animal.averageKg)} kg on average!",
+                    "${formatIn(unit, equivalent.animal.averageKg)} ${unit.symbol} on average!",
                 fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, lineHeight = 22.sp,
             )
         } else {
@@ -298,10 +304,10 @@ private fun WorkoutSummaryPage(workout: ActiveWorkout, personalBests: List<Perso
             CardRow("Exercises", summary.exercises.size.toString())
             CardRow("Sets", summary.totalSets.toString())
             CardRow("Reps", summary.totalReps.toString())
-            CardRow("Total lifted (kg)", formatKg(summary.totalVolumeKg))
+            CardRow("Total lifted (${unit.symbol})", formatIn(unit, summary.totalVolumeKg))
         }
 
-        if (personalBests.isNotEmpty()) PersonalBestsCard(personalBests)
+        if (personalBests.isNotEmpty()) PersonalBestsCard(personalBests, unit)
 
         if (summary.exercises.isNotEmpty()) {
             SummaryCard("EXERCISES") {
@@ -310,11 +316,11 @@ private fun WorkoutSummaryPage(workout: ActiveWorkout, personalBests: List<Perso
                         Column(Modifier.weight(1f)) {
                             Text(ex.name, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
                             Text(
-                                "${ex.sets} ${if (ex.sets == 1) "set" else "sets"}, ${ex.reps} reps, top ${formatKg(ex.topWeightKg)} kg",
+                                "${ex.sets} ${if (ex.sets == 1) "set" else "sets"}, ${ex.reps} reps, top ${formatIn(unit, ex.topWeightKg)} ${unit.symbol}",
                                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Text("${formatKg(ex.volumeKg)} kg", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("${formatIn(unit, ex.volumeKg)} ${unit.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
@@ -324,9 +330,11 @@ private fun WorkoutSummaryPage(workout: ActiveWorkout, personalBests: List<Perso
     }
 }
 
-private fun formatKg(kg: Double): String {
-    val whole = Math.round(kg)
-    return if (kg >= 10 || kg == whole.toDouble()) "%,d".format(whole) else WorkoutAnalysis.formatWeight(kg)
+/** Formats a weight held in kg for display in [unit], with thousands separators once it reaches 10. */
+private fun formatIn(unit: WeightUnit, kg: Double): String {
+    val value = if (unit == WeightUnit.KG) kg else kg / KG_PER_LB
+    val whole = Math.round(value)
+    return if (value >= 10 || value == whole.toDouble()) "%,d".format(whole) else WorkoutAnalysis.formatWeight(value)
 }
 
 /** "A Rhino", "An Elephant". Used in the sentence about the animal's average weight. */
@@ -359,7 +367,7 @@ private fun CardRow(label: String, value: String) {
 
 /** The second card on the finish page: how many records the session set, with a flame in the corner. */
 @Composable
-private fun PersonalBestsCard(personalBests: List<PersonalBest>) {
+private fun PersonalBestsCard(personalBests: List<PersonalBest>, unit: WeightUnit) {
     val shape = RoundedCornerShape(16.dp)
     Box(
         Modifier.fillMaxWidth().clip(shape).background(Color(0xFFFFF4E5)).border(1.dp, Color(0xFFFFD699), shape),
@@ -376,9 +384,9 @@ private fun PersonalBestsCard(personalBests: List<PersonalBest>) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(pb.exerciseName, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3B2A12))
-                        Text("${pb.kind.label}, was ${formatKg(pb.previousKg)} kg", fontSize = 13.sp, color = Color(0xFF7A6A55))
+                        Text("${pb.kind.label}, was ${formatIn(unit, pb.previousKg)} ${unit.symbol}", fontSize = 13.sp, color = Color(0xFF7A6A55))
                     }
-                    Text("${formatKg(pb.valueKg)} kg", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD35400))
+                    Text("${formatIn(unit, pb.valueKg)} ${unit.symbol}", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD35400))
                 }
             }
         }
@@ -390,7 +398,7 @@ private fun PersonalBestsCard(personalBests: List<PersonalBest>) {
  * window so screenshot tests can render it. Tapping the dimmed area or the button closes it.
  */
 @Composable
-private fun PersonalBestPopup(personalBests: List<PersonalBest>, onDismiss: () -> Unit) {
+private fun PersonalBestPopup(personalBests: List<PersonalBest>, unit: WeightUnit, onDismiss: () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(onClick = onDismiss),
         contentAlignment = Alignment.Center,
@@ -413,7 +421,7 @@ private fun PersonalBestPopup(personalBests: List<PersonalBest>, onDismiss: () -
                     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                         Text(pb.exerciseName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            "${pb.kind.label}: ${WorkoutAnalysis.formatWeight(pb.valueKg)} kg (was ${WorkoutAnalysis.formatWeight(pb.previousKg)} kg)",
+                            "${pb.kind.label}: ${formatIn(unit, pb.valueKg)} ${unit.symbol} (was ${formatIn(unit, pb.previousKg)} ${unit.symbol})",
                             fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

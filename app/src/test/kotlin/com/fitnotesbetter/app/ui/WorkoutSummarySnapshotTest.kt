@@ -39,12 +39,17 @@ class WorkoutSummarySnapshotTest {
         paparazzi.snapshot { FitNotesTheme { content(showPopup = true) } }
     }
 
+    @Test
+    fun summaryInPounds() {
+        paparazzi.snapshot { FitNotesTheme { content(showPopup = false, unit = WeightUnit.LB) } }
+    }
+
     @androidx.compose.runtime.Composable
-    private fun content(showPopup: Boolean) {
+    private fun content(showPopup: Boolean, unit: WeightUnit = WeightUnit.KG) {
         WorkoutTimerContent(
             workout = finished, nowMillis = 999_000L, error = null,
             onStartFree = {}, onAddSet = { _, _, _ -> }, onFinish = {}, onDone = {},
-            personalBests = bests, showPersonalBests = showPopup, onDismissPersonalBests = {},
+            personalBests = bests, showPersonalBests = showPopup, onDismissPersonalBests = {}, unit = unit,
         )
     }
 }
