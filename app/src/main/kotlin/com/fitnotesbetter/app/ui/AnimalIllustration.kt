@@ -97,9 +97,12 @@ fun AnimalIllustration(animalName: String, count: Int, modifier: Modifier = Modi
             val x = startX + i * figureWidth * 0.82f
             translate(x, top) {
                 scale(scaleFactor, scaleFactor, pivot = Offset.Zero) {
-                    when (shape) {
+                    val look = lookFor(animalName)
+                    if (look != null) {
+                        drawLook(look)
+                    } else when (shape) {
                         AnimalShape.QUADRUPED -> drawQuadruped(body)
-                        AnimalShape.BIRD -> drawBird(body)
+                        AnimalShape.BIRD -> drawGenericBird(body)
                         AnimalShape.SWIMMER -> drawSwimmer(body)
                     }
                 }
@@ -126,7 +129,7 @@ private fun DrawScope.drawQuadruped(body: Color) {
     drawCircle(eye, 2.3f, Offset(82f, 20f))
 }
 
-private fun DrawScope.drawBird(body: Color) {
+private fun DrawScope.drawGenericBird(body: Color) {
     val beak = Color(0xFFF5A623)
     drawLine(beak, Offset(46f, 52f), Offset(46f, 68f), strokeWidth = 3f, cap = StrokeCap.Round)
     drawLine(beak, Offset(58f, 52f), Offset(58f, 68f), strokeWidth = 3f, cap = StrokeCap.Round)
@@ -179,6 +182,26 @@ fun FlameIcon(modifier: Modifier = Modifier, size: Dp = 28.dp) {
                 close()
             }
             drawPath(inner, Color(0xFFFFCA28))
+        }
+    }
+}
+
+/** A single animal in a 100 x 70 box, scaled to fit [modifier]. Used by the gallery test. */
+@Composable
+fun AnimalSprite(animalName: String, modifier: Modifier = Modifier) {
+    val body = animalColorFor(animalName)
+    val shape = animalShapeFor(animalName)
+    Canvas(modifier) {
+        val k = minOf(size.width / 120f, size.height / 80f)
+        translate((size.width - 100f * k) / 2f, (size.height - 70f * k) / 2f + 4f * k) {
+            scale(k, k, pivot = Offset.Zero) {
+                val look = lookFor(animalName)
+                if (look != null) drawLook(look) else when (shape) {
+                    AnimalShape.QUADRUPED -> drawQuadruped(body)
+                    AnimalShape.BIRD -> drawGenericBird(body)
+                    AnimalShape.SWIMMER -> drawSwimmer(body)
+                }
+            }
         }
     }
 }
