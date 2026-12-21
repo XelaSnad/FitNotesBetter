@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -160,9 +161,9 @@ fun AppRoot(
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
     var activeWorkout by remember { mutableStateOf<com.fitnotesbetter.core.workout.ActiveWorkout?>(null) }
-    var timerNow by remember { mutableStateOf(System.currentTimeMillis()) }
+    val timerNow = remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(activeWorkout) {
-        while (activeWorkout?.isFinished == false) { timerNow = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+        while (activeWorkout?.isFinished == false) { timerNow.value = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
     }
     var logDate by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(restTimer) {
@@ -244,9 +245,12 @@ fun AppRoot(
                 onDateChange = { logDate = it },
                 onOpenCalendar = { destination = Destination.Calendar },
                 categoryColors = colors,
-                workoutBanner = activeWorkout?.let { w ->
-                    if (w.isFinished) "Workout complete: see summary"
-                    else "Workout in progress  " + com.fitnotesbetter.core.workout.formatElapsed(w.elapsedMillis(timerNow))
+                workoutBannerText = {
+                    // Read inside the banner, so only the banner recomposes each second.
+                    activeWorkout?.let { w ->
+                        if (w.isFinished) "Workout complete: see summary"
+                        else "Workout in progress  " + com.fitnotesbetter.core.workout.formatElapsed(w.elapsedMillis(timerNow.value))
+                    }
                 },
                 onWorkoutBanner = { destination = Destination.WorkoutTimer },
                 menuItems = listOf(
@@ -295,6 +299,12 @@ fun AppRoot(
                 exercises = log.exercises,
                 categories = log.categories,
                 unit = settings.weightUnit,
+                onCreateExercise = { name, categoryId, type ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type) }
+                        reload()
+                    }
+                },
             )
         }
 
@@ -574,6 +584,14 @@ fun AppRoot(
             ExercisePickerContent(
                 exercises = log.exercises,
                 categories = log.categories,
+                log = log,
+                onCreate = { name, categoryId, type ->
+                    scope.launch {
+                        val created = withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type) }
+                        reload()
+                        chosenExercise = created; suggestedWeight = null; destination = Destination.EnterSet
+                    }
+                },
                 onPick = { chosenExercise = it; suggestedWeight = null; destination = Destination.EnterSet },
                 onCancel = { destination = Destination.Log },
             )
@@ -615,27 +633,77 @@ fun AppRoot(
     }
 }
 
-/** Lists exercises to pick from before entering a set, grouped by category with live search. */
+/**
+ * Lists exercises to pick from before entering a set, grouped by category with live search. When the search text
+ * matches no exercise by name, a "Create" row lets the user add it (choosing category and type) and log it at once.
+ */
 @Composable
-fun ExercisePickerContent(exercises: List<Exercise>, onPick: (Exercise) -> Unit, onCancel: () -> Unit, categories: List<com.fitnotesbetter.core.model.Category> = emptyList()) {
-    var query by remember { mutableStateOf("") }
+fun ExercisePickerContent(
+    exercises: List<Exercise>,
+    onPick: (Exercise) -> Unit,
+    onCancel: () -> Unit,
+    categories: List<com.fitnotesbetter.core.model.Category> = emptyList(),
+    log: com.fitnotesbetter.core.model.WorkoutLog? = null,
+    onCreate: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
+    initialQuery: String = "",
+    initialCreateOpen: Boolean = false,
+) {
+    var query by remember { mutableStateOf(initialQuery) }
+    var creating by remember { mutableStateOf(initialCreateOpen) }
+    val grouped = remember(exercises, categories, query) {
+        exercises.filter { it.name.contains(query.trim(), ignoreCase = true) }
+            .groupBy { it.categoryId }
+            .mapValues { (_, list) -> list.sortedBy { it.name.lowercase() } }
+    }
+    val catIndex = remember(categories) { categories.withIndex().associate { it.value.id to it.index } }
+    val trimmed = query.trim()
+    val canCreate = onCreate != null && log != null && categories.isNotEmpty() && trimmed.isNotEmpty() &&
+        exercises.none { it.name.equals(trimmed, ignoreCase = true) }
     Column(Modifier.fillMaxSize()) {
         FnTopBar(title = "Choose exercise", onBack = onCancel)
         androidx.compose.material3.OutlinedTextField(
-            value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search exercises") },
+            value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search or add exercise") },
             modifier = Modifier.fillMaxWidth().padding(12.dp),
         )
-        val shown = exercises.filter { it.name.contains(query, ignoreCase = true) }
-        if (shown.isEmpty()) Text("No exercises found.", modifier = Modifier.padding(16.dp))
-        val catIndex = categories.withIndex().associate { it.value.id to it.index }
-        LazyColumn {
-            shown.groupBy { it.categoryId }.forEach { (cid, list) ->
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (canCreate) {
+                item(key = "create") {
+                    FnListRow(
+                        "Create \"$trimmed\"", subtitle = "Add as a new exercise and log it now",
+                        dotColor = FnColors.Green, onClick = { creating = true },
+                        trailing = { Text("+", color = FnColors.Green, fontSize = 26.sp, fontWeight = FontWeight.Bold) },
+                    )
+                }
+            }
+            if (grouped.isEmpty() && !canCreate) item(key = "none") { Text("No exercises found.", modifier = Modifier.padding(16.dp)) }
+            grouped.forEach { (cid, list) ->
                 item(key = "c$cid") { FnSectionHeader(categories.firstOrNull { it.id == cid }?.name ?: "Other") }
-                items(list.sortedBy { it.name }, key = { it.id }) { e ->
+                items(list, key = { it.id }) { e ->
                     FnListRow(e.name, dotColor = categoryColor(catIndex[cid] ?: 0), onClick = { onPick(e) })
                 }
             }
         }
+    }
+    if (creating && canCreate && log != null && onCreate != null) {
+        var categoryId by remember { mutableStateOf(categories.first().id) }
+        var type by remember { mutableStateOf(com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS) }
+        var unit by remember { mutableStateOf<WeightUnit?>(null) }
+        var error by remember { mutableStateOf<String?>(null) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { creating = false },
+            title = { Text("New exercise") },
+            text = {
+                ExerciseForm(log, trimmed, { }, error, categoryId, { categoryId = it }, type, { type = it }, unit, { unit = it }, nameEditable = false)
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    error = com.fitnotesbetter.core.catalog.ExerciseCatalog.validateNewExerciseName(trimmed, categoryId, log)
+                    if (error == null) { creating = false; onCreate(trimmed, categoryId, type) }
+                }) { Text("ADD AND LOG", color = FnColors.Blue, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { creating = false }) { Text("CANCEL", color = FnColors.Blue) } },
+            containerColor = MaterialTheme.colorScheme.surface,
+        )
     }
 }
 

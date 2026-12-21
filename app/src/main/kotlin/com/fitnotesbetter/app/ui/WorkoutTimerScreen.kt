@@ -70,6 +70,7 @@ fun WorkoutTimerScreen(
     exercises: List<Exercise> = emptyList(),
     categories: List<Category> = emptyList(),
     unit: WeightUnit = WeightUnit.KG,
+    onCreateExercise: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
     clock: () -> Long = { System.currentTimeMillis() },
 ) {
     val personalBests = remember(workout, history) {
@@ -110,6 +111,7 @@ fun WorkoutTimerScreen(
         exercises = exercises,
         categories = categories,
         unit = unit,
+        onCreateExercise = onCreateExercise,
     )
 }
 
@@ -132,6 +134,7 @@ fun WorkoutTimerContent(
     initialExercise: String = "",
     initialPicking: Boolean = false,
     unit: WeightUnit = WeightUnit.KG,
+    onCreateExercise: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
 ) {
     var chosenExercise by remember { mutableStateOf(initialExercise) }
     var picking by remember { mutableStateOf(initialPicking) }
@@ -139,6 +142,10 @@ fun WorkoutTimerContent(
         ExercisePickerContent(
             exercises = exercises,
             categories = categories,
+            log = if (onCreateExercise != null) com.fitnotesbetter.core.model.WorkoutLog(categories, exercises, emptyList()) else null,
+            onCreate = onCreateExercise?.let { create ->
+                { name, categoryId, type -> create(name, categoryId, type); chosenExercise = name; picking = false }
+            },
             onPick = { chosenExercise = it.name; picking = false },
             onCancel = { picking = false },
         )

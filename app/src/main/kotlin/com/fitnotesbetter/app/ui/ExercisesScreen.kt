@@ -199,12 +199,18 @@ internal fun ExerciseForm(
     categoryId: Long, onCategory: (Long) -> Unit,
     type: ExerciseType, onType: (ExerciseType) -> Unit,
     unit: WeightUnit?, onUnit: (WeightUnit?) -> Unit,
+    nameEditable: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = name, onValueChange = onName, label = { Text("Name") }, singleLine = true,
-            isError = error != null, supportingText = { error?.let { Text(it) } },
-        )
+        if (nameEditable) {
+            OutlinedTextField(
+                value = name, onValueChange = onName, label = { Text("Name") }, singleLine = true,
+                isError = error != null, supportingText = { error?.let { Text(it) } },
+            )
+        } else {
+            Text(name, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            error?.let { Text(it, color = FnColors.Red, fontSize = 12.sp) }
+        }
         FormLabel("Category")
         FnChipRow(
             log.categories.sortedWith(compareBy<Category> { it.sortOrder }.thenBy { it.id }).map { Triple(it.id, it.name, it.id == categoryId) },
