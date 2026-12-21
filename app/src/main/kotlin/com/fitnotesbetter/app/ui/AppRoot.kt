@@ -299,6 +299,21 @@ fun AppRoot(
                 exercises = log.exercises,
                 categories = log.categories,
                 unit = settings.weightUnit,
+                onFinished = { finished ->
+                    // Sets entered on the timer screen only live in memory, so save them to the log here.
+                    val date = java.time.Instant.ofEpochMilli(finished.startedAtMillis)
+                        .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    val byName = log.exercises.associateBy { it.name.trim().lowercase() }
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            finished.exercises.forEach { ex ->
+                                val id = byName[ex.name.trim().lowercase()]?.id ?: return@forEach
+                                ex.sets.forEach { st -> store.addSet(id, date, st.weight, st.unit, st.reps) }
+                            }
+                        }
+                        reload()
+                    }
+                },
                 onCreateExercise = { name, categoryId, type ->
                     scope.launch {
                         withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type) }

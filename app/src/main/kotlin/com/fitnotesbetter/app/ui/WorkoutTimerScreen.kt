@@ -71,6 +71,7 @@ fun WorkoutTimerScreen(
     categories: List<Category> = emptyList(),
     unit: WeightUnit = WeightUnit.KG,
     onCreateExercise: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
+    onFinished: (ActiveWorkout) -> Unit = {},
     clock: () -> Long = { System.currentTimeMillis() },
 ) {
     val personalBests = remember(workout, history) {
@@ -102,7 +103,14 @@ fun WorkoutTimerScreen(
                 error = e.message
             }
         },
-        onFinish = { onWorkoutChange(workout?.finish(clock())) },
+        onFinish = {
+            val current = workout
+            if (current != null && !current.isFinished) {
+                val finished = current.finish(clock())
+                onWorkoutChange(finished)
+                onFinished(finished)
+            }
+        },
         onDone = { onWorkoutChange(null); error = null },
         onBack = onBack,
         personalBests = personalBests,
