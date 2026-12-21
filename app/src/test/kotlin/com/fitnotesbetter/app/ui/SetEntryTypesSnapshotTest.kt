@@ -34,7 +34,7 @@ class SetEntryTypesSnapshotTest {
             FitNotesTheme(darkTheme = true) {
                 SetEntryContent(
                     exerciseName = "Bar hang", unit = WeightUnit.KG, type = ExerciseType.WEIGHT_AND_TIME,
-                    loggedSets = listOf("0 kg x 0:45", "10 kg x 0:30"), onSave = {}, onCancel = {},
+                    loggedSets = listOf("0 kg x 0:45", "10 kg x 0:30"), loggedSetIds = listOf(1L, 2L), onDeleteSet = {}, onSave = {}, onCancel = {},
                 )
             }
         }

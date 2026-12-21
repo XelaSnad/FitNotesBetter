@@ -244,6 +244,12 @@ fun AppRoot(
                 selectedDate = logDate,
                 onDateChange = { logDate = it },
                 onOpenCalendar = { destination = Destination.Calendar },
+                onDeleteSet = { id ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.deleteSet(id) }
+                        reload()
+                    }
+                },
                 categoryColors = colors,
                 workoutBannerText = {
                     // Read inside the banner, so only the banner recomposes each second.
@@ -641,6 +647,13 @@ fun AppRoot(
                     },
                     loggedSets = log.sets.filter { it.exerciseId == exercise.id && it.date == logDate }.sortedBy { it.id }
                         .map { com.fitnotesbetter.core.format.SetFormat.describe(it, exercise.type) },
+                    loggedSetIds = log.sets.filter { it.exerciseId == exercise.id && it.date == logDate }.sortedBy { it.id }.map { it.id },
+                    onDeleteSet = { id ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.deleteSet(id) }
+                            reload()
+                        }
+                    },
                     onCancel = { destination = Destination.Log },
                 )
             }

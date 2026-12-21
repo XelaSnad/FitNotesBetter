@@ -54,6 +54,9 @@ fun SetEntryContent(
     onSave: (TypedSet) -> Unit,
     /** Sets already logged for this exercise on the day, shown under the form. Saving keeps the form open for the next set. */
     loggedSets: List<String> = emptyList(),
+    /** Ids of [loggedSets], same order. With [onDeleteSet] each row gets a delete button. */
+    loggedSetIds: List<Long> = emptyList(),
+    onDeleteSet: ((Long) -> Unit)? = null,
     onCancel: () -> Unit,
 ) {
     var weightText by remember { mutableStateOf(initialWeight) }
@@ -82,7 +85,8 @@ fun SetEntryContent(
                 )
                 if (step != null) StepButton("+") { onChange(bump(value, step)); errors = null }
             }
-            if (error != null) Text(error, color = FnColors.Red, fontSize = 12.sp)
+            // Always reserve the error line so a validation message never shifts the fields below it.
+            Text(error ?: " ", color = FnColors.Red, fontSize = 12.sp, minLines = 1, maxLines = 1)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
     }
@@ -96,7 +100,12 @@ fun SetEntryContent(
             if (type.usesTime) Field("Time (m:ss, h:mm:ss or minutes)", durationText, errors?.duration, { durationText = it })
             if (loggedSets.isNotEmpty()) {
                 FnSectionHeader("Logged today")
-                loggedSets.forEachIndexed { i, text -> FnListRow("${i + 1}.  $text") }
+                loggedSets.forEachIndexed { i, text ->
+                    val id = loggedSetIds.getOrNull(i)
+                    FnListRow("${i + 1}.  $text", trailing = if (id != null && onDeleteSet != null) {
+                        { DeleteSetButton("Delete set ${i + 1}") { onDeleteSet(id) } }
+                    } else null)
+                }
             }
             if (type.usesWeight && type.usesReps) {
                 previousSet?.let { (w, r) ->

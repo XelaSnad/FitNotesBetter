@@ -103,4 +103,32 @@ class ActiveWorkoutTest {
         assertEquals("1:00:00", formatElapsed(3_600_000L))
         assertEquals("0:00", formatElapsed(-10L))
     }
+
+    @Test
+    fun removeSetDropsOneSetAndTheExerciseWhenItWasTheLast() {
+        val w = ActiveWorkout.startFree(start)
+            .addSet("Pushup", 10, 0.0, WeightUnit.KG)
+            .addSet("Pushup", 12, 0.0, WeightUnit.KG)
+            .addSet("Squat", 5, 100.0, WeightUnit.KG)
+        val one = w.removeSet(0, 0)
+        assertEquals(listOf(12), one.exercises[0].sets.map { it.reps })
+        val gone = one.removeSet(0, 0)
+        assertEquals(listOf("Squat"), gone.exercises.map { it.name })
+        assertEquals(w, w.removeSet(5, 0), "unknown exercise changes nothing")
+        assertEquals(w, w.removeSet(0, 9), "unknown set changes nothing")
+    }
+
+    @Test
+    fun removeSetKeepsPlannedExercisesEvenWithoutSets() {
+        val w = ActiveWorkout.startFromPlan("Push day", listOf("Bench"), start).addSet("Bench", 5, 80.0, WeightUnit.KG)
+        val cleared = w.removeSet(0, 0)
+        assertEquals(1, cleared.exercises.size)
+        assertTrue(cleared.exercises[0].sets.isEmpty())
+    }
+
+    @Test
+    fun removeSetFailsOnAFinishedWorkout() {
+        val done = ActiveWorkout.startFree(start).addSet("Pushup", 10, 0.0, WeightUnit.KG).finish(start + 1)
+        assertFailsWith<IllegalStateException> { done.removeSet(0, 0) }
+    }
 }
