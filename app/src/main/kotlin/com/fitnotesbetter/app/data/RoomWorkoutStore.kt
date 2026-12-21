@@ -224,6 +224,10 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         dao.updateExerciseWeightUnit(id, unit?.symbol)
     }
 
+    override fun deleteSet(setId: Long) {
+        dao.deleteSet(setId)
+    }
+
     override fun setComplete(setId: Long, complete: Boolean) {
         dao.updateSetComplete(setId, complete)
     }

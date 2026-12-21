@@ -2,6 +2,7 @@ package com.fitnotesbetter.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +56,7 @@ import java.util.Locale
  * "Start New Workout" and "Copy Previous Workout" at the bottom. [menuItems] fill the overflow menu.
  * The search icon filters by exercise name across all days. Stateless apart from the search box.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun HomeLogContent(
     days: List<Pair<LocalDate, List<LoggedSet>>>,
@@ -73,10 +75,13 @@ fun HomeLogContent(
     menuItems: List<Pair<String, () -> Unit>> = emptyList(),
     onStartNewWorkout: () -> Unit = onAddSet,
     onCopyPrevious: (() -> Unit)? = null,
+    /** Long-pressing a set row asks to delete it. Null turns this off. */
+    onDeleteSet: ((setId: Long) -> Unit)? = null,
 ) {
     var query by remember { mutableStateOf(initialQuery ?: "") }
     var searching by remember { mutableStateOf(initialQuery != null) }
     var menuOpen by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val today = LocalDate.now()
     val dark = isDarkScheme()
     val shownDays = when {
@@ -173,7 +178,14 @@ fun HomeLogContent(
                                 }
                                 exSets.forEachIndexed { i, set ->
                                     Row(
-                                        Modifier.fillMaxWidth().clickable { onToggleComplete(set.id, !set.isComplete) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                                        Modifier.fillMaxWidth()
+                                            .combinedClickable(
+                                                onClick = { onToggleComplete(set.id, !set.isComplete) },
+                                                onLongClick = if (onDeleteSet != null) {
+                                                    { deleting = set.id to ((exerciseNames[exerciseId] ?: "Set") + ": " + com.fitnotesbetter.core.format.SetFormat.describe(set, exerciseTypes[exerciseId] ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS)) }
+                                                } else null,
+                                            )
+                                            .padding(horizontal = 16.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Text("${i + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(start = 22.dp, end = 14.dp))
@@ -200,6 +212,20 @@ fun HomeLogContent(
                 item { Box(Modifier.height(24.dp)) }
             }
         }
+    }
+    deleting?.let { (id, label) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this set?") },
+            text = { Text(label) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { deleting = null; onDeleteSet?.invoke(id) }) {
+                    Text("DELETE", color = FnColors.Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text("CANCEL", color = FnColors.Blue) } },
+            containerColor = MaterialTheme.colorScheme.surface,
+        )
     }
 }
 

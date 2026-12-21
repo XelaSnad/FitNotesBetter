@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -120,6 +121,7 @@ fun WorkoutTimerScreen(
         categories = categories,
         unit = unit,
         onCreateExercise = onCreateExercise,
+        onRemoveSet = { exIdx, setIdx -> workout?.let { w -> if (!w.isFinished) onWorkoutChange(w.removeSet(exIdx, setIdx)) } },
     )
 }
 
@@ -143,6 +145,7 @@ fun WorkoutTimerContent(
     initialPicking: Boolean = false,
     unit: WeightUnit = WeightUnit.KG,
     onCreateExercise: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
+    onRemoveSet: (exerciseIndex: Int, setIndex: Int) -> Unit = { _, _ -> },
 ) {
     var chosenExercise by remember { mutableStateOf(initialExercise) }
     var picking by remember { mutableStateOf(initialPicking) }
@@ -180,7 +183,7 @@ fun WorkoutTimerContent(
                     Column(Modifier.padding(horizontal = 16.dp)) { FnButton("Start workout", onStartFree, Modifier.fillMaxWidth(), FnColors.Green) }
                 }
                 workout.isFinished -> WorkoutSummaryPage(workout, personalBests, unit, onDone)
-                else -> ActiveWorkoutPanel(workout, nowMillis, error, chosenExercise, unit, { picking = true }, onAddSet, onFinish)
+                else -> ActiveWorkoutPanel(workout, nowMillis, error, chosenExercise, unit, { picking = true }, onAddSet, onFinish, onRemoveSet)
             }
         }
     }
@@ -208,20 +211,23 @@ private fun ActiveWorkoutPanel(
     onPickExercise: () -> Unit,
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
+    onRemoveSet: (Int, Int) -> Unit,
 ) {
     BigDigits(formatElapsed(workout.elapsedMillis(nowMillis)))
 
-    workout.exercises.forEach { ex ->
+    // The form comes before the logged sets, so adding a set grows the list below it and never moves the form or its button.
+    AddSetForm(exerciseName = exerciseName, unit = unit, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error)
+
+    workout.exercises.forEachIndexed { exIdx, ex ->
         FnSectionHeader(ex.name)
         if (ex.sets.isEmpty()) FnListRow("No sets yet")
         ex.sets.forEachIndexed { i, set ->
             FnListRow("Set ${i + 1}", trailing = {
                 Text("${set.reps} x ${"%.1f".format(set.weight)} ${set.unit.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
+                DeleteSetButton("Delete set ${i + 1} of ${ex.name}") { onRemoveSet(exIdx, i) }
             })
         }
     }
-
-    AddSetForm(exerciseName = exerciseName, unit = unit, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error)
     Column(Modifier.padding(16.dp)) { FnButton("Finish workout", onFinish, Modifier.fillMaxWidth(), FnColors.Red) }
 }
 
@@ -265,10 +271,6 @@ private fun AddSetForm(
                 modifier = Modifier.weight(1f),
             )
         }
-        if (missingExercise && exerciseName.isEmpty()) {
-            Text("Choose an exercise first.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
-        }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
         FnButton("Add set", {
             if (exerciseName.isEmpty()) {
                 missingExercise = true
@@ -276,6 +278,10 @@ private fun AddSetForm(
                 onAddSet(exerciseName, reps.toIntOrNull() ?: 0, weight.toDoubleOrNull() ?: -1.0)
             }
         })
+        if (missingExercise && exerciseName.isEmpty()) {
+            Text("Choose an exercise first.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
     }
 }
 
@@ -445,5 +451,13 @@ private fun PersonalBestPopup(personalBests: List<PersonalBest>, unit: WeightUni
                 FnButton("Nice", onDismiss, Modifier.fillMaxWidth(), FnColors.Green)
             }
         }
+    }
+}
+
+/** Small red cross at the end of a set row. */
+@Composable
+internal fun DeleteSetButton(description: String, onClick: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = onClick) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Close, contentDescription = description, tint = FnColors.Red)
     }
 }
