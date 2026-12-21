@@ -68,6 +68,7 @@ fun HomeLogContent(
     categoryColors: Map<Long, Color> = emptyMap(),
     initialQuery: String? = null,
     workoutBanner: String? = null,
+    workoutBannerText: (() -> String?)? = null,
     onWorkoutBanner: () -> Unit = {},
     menuItems: List<Pair<String, () -> Unit>> = emptyList(),
     onStartNewWorkout: () -> Unit = onAddSet,
@@ -138,15 +139,7 @@ fun HomeLogContent(
                 }
             }
         }
-        if (!searching && workoutBanner != null) {
-            Row(
-                Modifier.fillMaxWidth().background(FnColors.GreenDark).clickable(onClick = onWorkoutBanner).height(44.dp).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(workoutBanner, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White)
-            }
-        }
+        if (!searching) WorkoutBannerRow(workoutBannerText ?: { workoutBanner }, onWorkoutBanner)
         if (dayIsEmpty) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -207,6 +200,19 @@ fun HomeLogContent(
                 item { Box(Modifier.height(24.dp)) }
             }
         }
+    }
+}
+
+/** The green banner. Reads [text] itself, so a ticking clock recomposes only this row. */
+@Composable
+private fun WorkoutBannerRow(text: () -> String?, onClick: () -> Unit) {
+    val label = text() ?: return
+    Row(
+        Modifier.fillMaxWidth().background(FnColors.GreenDark).clickable(onClick = onClick).height(44.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Color.White)
     }
 }
 

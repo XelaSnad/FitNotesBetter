@@ -50,9 +50,16 @@ fun AnalysisContent(log: WorkoutLog, selectedExerciseId: Long?, onSelect: (Long)
         log.sets.groupingBy { it.exerciseId }.eachCount().maxByOrNull { it.value }?.key
     }
     val selected = log.exercises.firstOrNull { it.id == (selectedExerciseId ?: mostLogged) } ?: log.exercises.firstOrNull()
-    var choosing by remember { mutableStateOf(false) }
     var graphType by remember { mutableStateOf(GraphType.ESTIMATED_1RM) }
     var timePeriod by remember { mutableStateOf(TimePeriod.ALL) }
+    var choosing by remember { mutableStateOf(false) }
+    // Computed once per selection, not on every recomposition of the list.
+    val series = remember(log.sets, selected?.id, graphType, timePeriod) {
+        selected?.let { GraphSeries.build(log.sets, it.id, graphType, timePeriod, java.time.LocalDate.now()) } ?: emptyList()
+    }
+    val grid = remember(log.sets, selected?.id) {
+        selected?.let { Progress.repMaxGrid(log.sets, it.id, listOf(1, 3, 5, 8, 10, 12)) } ?: emptyMap()
+    }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         FnTopBar("Analysis", subtitle = selected?.name, onBack = onBack)
         LazyColumn(Modifier.fillMaxSize()) {
@@ -83,7 +90,7 @@ fun AnalysisContent(log: WorkoutLog, selectedExerciseId: Long?, onSelect: (Long)
                 }
             }
             if (selected != null) {
-                val series = GraphSeries.build(log.sets, selected.id, graphType, timePeriod, java.time.LocalDate.now())
+                
                 item { FnSectionHeader("Progress") }
                 item {
                     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(bottom = 12.dp)) {
@@ -97,7 +104,7 @@ fun AnalysisContent(log: WorkoutLog, selectedExerciseId: Long?, onSelect: (Long)
                         LineChart(series, Modifier.padding(horizontal = 12.dp))
                     }
                 }
-                val grid = Progress.repMaxGrid(log.sets, selected.id, listOf(1, 3, 5, 8, 10, 12))
+                
                 item { FnSectionHeader("Rep max") }
                 if (grid.isEmpty()) item { FnListRow("No sets logged for this exercise.") }
                 grid.entries.toList().forEach { (reps, weight) ->

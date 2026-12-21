@@ -15,7 +15,18 @@ android {
         minSdk = 26 // java.time in core needs API 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.4.1"
+        versionName = "0.5.0"
+    }
+
+    buildTypes {
+        // Optimised build for real use: R8 shrinking and no debug overhead. Compose runs several times slower in
+        // a debug build, so use this one on a phone. It is signed with the debug key so it installs without setup.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures {
