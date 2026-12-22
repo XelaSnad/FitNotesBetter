@@ -55,7 +55,7 @@ fun MeasurementsContent(
                 val last = latest[type.id]
                 FnListRow(
                     type.name,
-                    subtitle = last?.date?.toString() ?: "no readings",
+                    subtitle = last?.date?.let { friendlyDate(it) } ?: "no readings",
                     dotColor = categoryColor(i),
                     onClick = { selectedTypeId = type.id },
                     trailing = {

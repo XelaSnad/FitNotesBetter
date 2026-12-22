@@ -223,7 +223,7 @@ private fun ActiveWorkoutPanel(
         if (ex.sets.isEmpty()) FnListRow("No sets yet")
         ex.sets.forEachIndexed { i, set ->
             FnListRow("Set ${i + 1}", trailing = {
-                Text("${set.reps} x ${"%.1f".format(set.weight)} ${set.unit.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
+                Text("${set.reps} x ${com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
                 DeleteSetButton("Delete set ${i + 1} of ${ex.name}") { onRemoveSet(exIdx, i) }
             })
         }

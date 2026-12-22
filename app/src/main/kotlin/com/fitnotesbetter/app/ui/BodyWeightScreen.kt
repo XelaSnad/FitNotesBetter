@@ -83,7 +83,7 @@ fun BodyWeightContent(entries: List<BodyWeightEntry>, onAdd: (weight: Double, bo
             if (sorted.isEmpty()) item { FnListRow("No entries yet.") }
             items(sorted) { entry ->
                 FnListRow(
-                    entry.date.toString(),
+                    friendlyDate(entry.date),
                     subtitle = if (entry.bodyFatPercent > 0) "${WorkoutAnalysis.formatWeight(entry.bodyFatPercent)}% body fat" else null,
                     trailing = {
                         Text("${WorkoutAnalysis.formatWeight(entry.weight)} kg", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)

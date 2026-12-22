@@ -224,10 +224,7 @@ fun AppRoot(
             val days = remember(log) { WorkoutAnalysis.workoutsByDate(log) }
             val names = remember(log) { log.exercises.associate { it.id to it.name } }
             val types = remember(log) { log.exercises.associate { it.id to it.type } }
-            val colors = remember(log) {
-                val categoryIndex = log.categories.withIndex().associate { it.value.id to it.index }
-                log.exercises.associate { it.id to categoryColor(categoryIndex[it.categoryId] ?: 0) }
-            }
+            val colors = remember(log) { exerciseColors(log) }
             val previousDay = remember(days, logDate) { days.firstOrNull { it.first < logDate && it.second.isNotEmpty() } }
             val todayEmpty = days.none { it.first == logDate }
             HomeLogContent(
@@ -359,17 +356,27 @@ fun AppRoot(
         }
 
         Destination.Calendar -> {
+            val dayColors = remember(log) { calendarDayColors(log) }
+            val key = remember(log, month) { calendarKey(log) { java.time.YearMonth.from(it) == month } }
+            val dayExercises = remember(log, selectedDay) {
+                val exercises = log.exercises.associateBy { it.id }
+                val colors = exerciseColors(log)
+                log.sets.filter { it.date == selectedDay }.groupBy { it.exerciseId }.map { (id, sets) ->
+                    val type = exercises[id]?.type ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS
+                    CalendarExercise(
+                        exercises[id]?.name ?: "Unknown exercise",
+                        colors[id] ?: FnColors.Blue,
+                        sets.map { com.fitnotesbetter.core.format.SetFormat.describe(it, type) },
+                    )
+                }
+            }
             CalendarContent(
                 month = month,
-                workoutDates = log.sets.map { it.date }.toSet(),
+                dayColors = dayColors,
                 firstDayOfWeek = settings.firstDayOfWeek,
                 selectedDay = selectedDay,
-                daySummary = selectedDay?.let { day ->
-                    val names = log.exercises.associate { it.id to it.name }
-                    log.sets.filter { it.date == day }.groupBy { it.exerciseId }.map { (id, sets) ->
-                        "${names[id] ?: "Unknown"}: " + sets.joinToString(", ") { "${WorkoutAnalysis.formatWeight(it.weight)} ${it.unit.symbol} x ${it.reps}" }
-                    }
-                } ?: emptyList(),
+                dayExercises = dayExercises,
+                key = key,
                 onDayClick = { selectedDay = it },
                 onPrevious = { month = month.minusMonths(1) },
                 onNext = { month = month.plusMonths(1) },
@@ -684,6 +691,7 @@ fun ExercisePickerContent(
             .mapValues { (_, list) -> list.sortedBy { it.name.lowercase() } }
     }
     val catIndex = remember(categories) { categories.withIndex().associate { it.value.id to it.index } }
+    val colors = remember(log) { log?.let { exerciseColors(it) } ?: emptyMap() }
     val trimmed = query.trim()
     val canCreate = onCreate != null && log != null && categories.isNotEmpty() && trimmed.isNotEmpty() &&
         exercises.none { it.name.equals(trimmed, ignoreCase = true) }
@@ -707,7 +715,7 @@ fun ExercisePickerContent(
             grouped.forEach { (cid, list) ->
                 item(key = "c$cid") { FnSectionHeader(categories.firstOrNull { it.id == cid }?.name ?: "Other") }
                 items(list, key = { it.id }) { e ->
-                    FnListRow(e.name, dotColor = categoryColor(catIndex[cid] ?: 0), onClick = { onPick(e) })
+                    FnListRow(e.name, dotColor = colors[e.id] ?: categoryColor(catIndex[cid] ?: 0), onClick = { onPick(e) })
                 }
             }
         }

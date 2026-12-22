@@ -51,7 +51,7 @@ fun BreakdownContent(log: WorkoutLog, today: LocalDate, onBack: () -> Unit) {
             if (total <= 0.0) FnListRow("No sets in the last $windowDays days.")
             rows.forEach { (name, volume, idx) ->
                 val share = if (total > 0) volume / total else 0.0
-                val color = categoryColor(idx)
+                val color = categoryDotColor(log, log.categories[idx])
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
                     FnListRow(
                         name, dotColor = color,
@@ -72,10 +72,9 @@ fun BreakdownContent(log: WorkoutLog, today: LocalDate, onBack: () -> Unit) {
                 FnSectionHeader("Weekly volume: ${graphCategory.name}")
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(bottom = 12.dp)) {
                     FnTabChips(log.categories.map { it.id to it.name }, graphCategory.id, { graphCategoryId = it })
-                    val idx = log.categories.indexOf(graphCategory)
                     LineChart(
                         Progress.weeklyVolumeForCategory(log, graphCategory.id, today, weeks = 8),
-                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp), categoryColor(idx),
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp), categoryDotColor(log, graphCategory),
                     )
                 }
             }

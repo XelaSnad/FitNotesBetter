@@ -134,7 +134,7 @@ fun GoalsContent(
             val target = "${WorkoutAnalysis.formatWeight(goal.weight)} ${goal.unit.symbol} x ${goal.reps}"
             val p = progress(goal)
             val status = when (p) {
-                is GoalProgress.Achieved -> "Reached on ${p.date}"
+                is GoalProgress.Achieved -> "Reached on ${friendlyDate(p.date)}"
                 is GoalProgress.InProgress -> "${(p.fraction * 100).toInt()}% of target"
             }
             val color = if (p is GoalProgress.Achieved) FnColors.Green else FnColors.Blue

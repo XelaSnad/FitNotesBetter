@@ -21,8 +21,8 @@ android {
         applicationId = "com.fitnotesbetter.app"
         minSdk = 26 // java.time in core needs API 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.5.2"
+        versionCode = 3
+        versionName = "0.6.0"
     }
 
     signingConfigs {
