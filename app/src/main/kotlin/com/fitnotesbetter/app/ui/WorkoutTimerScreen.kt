@@ -149,6 +149,9 @@ fun WorkoutTimerContent(
 ) {
     var chosenExercise by remember { mutableStateOf(initialExercise) }
     var picking by remember { mutableStateOf(initialPicking) }
+    // Held here, not in the form, because the form leaves the screen while the picker is open.
+    var reps by remember { mutableStateOf("") }
+    var weight by remember { mutableStateOf("") }
     if (picking) {
         ExercisePickerContent(
             exercises = exercises,
@@ -183,7 +186,10 @@ fun WorkoutTimerContent(
                     Column(Modifier.padding(horizontal = 16.dp)) { FnButton("Start workout", onStartFree, Modifier.fillMaxWidth(), FnColors.Green) }
                 }
                 workout.isFinished -> WorkoutSummaryPage(workout, personalBests, unit, onDone)
-                else -> ActiveWorkoutPanel(workout, nowMillis, error, chosenExercise, unit, { picking = true }, onAddSet, onFinish, onRemoveSet)
+                else -> ActiveWorkoutPanel(
+                    workout, nowMillis, error, chosenExercise, unit, reps, { reps = it }, weight, { weight = it },
+                    { picking = true }, onAddSet, onFinish, onRemoveSet,
+                )
             }
         }
     }
@@ -208,6 +214,10 @@ private fun ActiveWorkoutPanel(
     error: String?,
     exerciseName: String,
     unit: WeightUnit,
+    reps: String,
+    onRepsChange: (String) -> Unit,
+    weight: String,
+    onWeightChange: (String) -> Unit,
     onPickExercise: () -> Unit,
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
@@ -216,7 +226,10 @@ private fun ActiveWorkoutPanel(
     BigDigits(formatElapsed(workout.elapsedMillis(nowMillis)))
 
     // The form comes before the logged sets, so adding a set grows the list below it and never moves the form or its button.
-    AddSetForm(exerciseName = exerciseName, unit = unit, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error)
+    AddSetForm(
+        exerciseName = exerciseName, unit = unit, reps = reps, onRepsChange = onRepsChange, weight = weight,
+        onWeightChange = onWeightChange, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error,
+    )
 
     workout.exercises.forEachIndexed { exIdx, ex ->
         FnSectionHeader(ex.name)
@@ -235,13 +248,14 @@ private fun ActiveWorkoutPanel(
 private fun AddSetForm(
     exerciseName: String,
     unit: WeightUnit,
+    reps: String,
+    onRepsChange: (String) -> Unit,
+    weight: String,
+    onWeightChange: (String) -> Unit,
     onPickExercise: () -> Unit,
     onAddSet: (String, Int, Double) -> Unit,
     error: String?,
 ) {
-    var reps by remember { mutableStateOf("") }
-    var weight by remember { mutableStateOf("") }
-
     var missingExercise by remember { mutableStateOf(false) }
 
     FnSectionHeader("Add a set")
@@ -258,14 +272,14 @@ private fun AddSetForm(
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = reps,
-                onValueChange = { reps = it.filter(Char::isDigit) },
+                onValueChange = { onRepsChange(it.filter(Char::isDigit)) },
                 label = { Text("Reps") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
                 value = weight,
-                onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
+                onValueChange = { onWeightChange(it.filter { c -> c.isDigit() || c == '.' }) },
                 label = { Text("Weight (${unit.symbol})") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
