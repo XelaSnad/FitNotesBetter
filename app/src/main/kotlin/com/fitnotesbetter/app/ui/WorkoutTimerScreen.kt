@@ -73,6 +73,9 @@ fun WorkoutTimerScreen(
     unit: WeightUnit = WeightUnit.KG,
     onCreateExercise: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
     onFinished: (ActiveWorkout) -> Unit = {},
+    /** Sets saved to the log since the timer started; cancelling deletes them. */
+    loggedDuringWorkout: Int = 0,
+    onCancelWorkout: () -> Unit = { onWorkoutChange(null) },
     clock: () -> Long = { System.currentTimeMillis() },
 ) {
     val personalBests = remember(workout, history) {
@@ -113,6 +116,8 @@ fun WorkoutTimerScreen(
             }
         },
         onDone = { onWorkoutChange(null); error = null },
+        loggedDuringWorkout = loggedDuringWorkout,
+        onCancelWorkout = { error = null; onCancelWorkout() },
         onBack = onBack,
         personalBests = personalBests,
         showPersonalBests = !popupDismissed,
@@ -146,7 +151,11 @@ fun WorkoutTimerContent(
     unit: WeightUnit = WeightUnit.KG,
     onCreateExercise: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
     onRemoveSet: (exerciseIndex: Int, setIndex: Int) -> Unit = { _, _ -> },
+    loggedDuringWorkout: Int = 0,
+    onCancelWorkout: () -> Unit = {},
+    initialConfirmingCancel: Boolean = false,
 ) {
+    var confirmingCancel by remember { mutableStateOf(initialConfirmingCancel) }
     var chosenExercise by remember { mutableStateOf(initialExercise) }
     var picking by remember { mutableStateOf(initialPicking) }
     // Held here, not in the form, because the form leaves the screen while the picker is open.
@@ -188,13 +197,37 @@ fun WorkoutTimerContent(
                 workout.isFinished -> WorkoutSummaryPage(workout, personalBests, unit, onDone)
                 else -> ActiveWorkoutPanel(
                     workout, nowMillis, error, chosenExercise, unit, reps, { reps = it }, weight, { weight = it },
-                    { picking = true }, onAddSet, onFinish, onRemoveSet,
+                    { picking = true }, onAddSet, onFinish, onRemoveSet, { confirmingCancel = true },
                 )
             }
         }
     }
     if (workout?.isFinished == true && showPersonalBests && personalBests.isNotEmpty()) {
         PersonalBestPopup(personalBests, unit, onDismissPersonalBests)
+    }
+    if (confirmingCancel && workout != null && !workout.isFinished) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmingCancel = false },
+            title = { Text("Cancel this workout?") },
+            text = {
+                Text(
+                    "Nothing from this workout will be saved." + when (loggedDuringWorkout) {
+                        0 -> ""
+                        1 -> " This includes 1 set you already added to the log while the timer was running."
+                        else -> " This includes $loggedDuringWorkout sets you already added to the log while the timer was running."
+                    },
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmingCancel = false; onCancelWorkout() }) {
+                    Text("CANCEL WORKOUT", color = FnColors.Red, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmingCancel = false }) { Text("KEEP GOING", color = FnColors.Blue) }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+        )
     }
     }
 }
@@ -222,6 +255,7 @@ private fun ActiveWorkoutPanel(
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
     onRemoveSet: (Int, Int) -> Unit,
+    onCancel: () -> Unit,
 ) {
     BigDigits(formatElapsed(workout.elapsedMillis(nowMillis)))
 
@@ -241,7 +275,12 @@ private fun ActiveWorkoutPanel(
             })
         }
     }
-    Column(Modifier.padding(16.dp)) { FnButton("Finish workout", onFinish, Modifier.fillMaxWidth(), FnColors.Red) }
+    Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        FnButton("Finish workout", onFinish, Modifier.fillMaxWidth(), FnColors.Red)
+        androidx.compose.material3.TextButton(onClick = onCancel, modifier = Modifier.padding(top = 8.dp)) {
+            Text("CANCEL WORKOUT", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        }
+    }
 }
 
 @Composable

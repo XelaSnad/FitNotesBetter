@@ -161,6 +161,8 @@ fun AppRoot(
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
     var activeWorkout by remember { mutableStateOf<com.fitnotesbetter.core.workout.ActiveWorkout?>(null) }
+    // Ids of sets saved to the log while the timer runs, so cancelling the workout can take them out again.
+    var workoutSetIds by remember { mutableStateOf(emptySet<Long>()) }
     val timerNow = remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(activeWorkout) {
         while (activeWorkout?.isFinished == false) { timerNow.value = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
@@ -274,6 +276,7 @@ fun AppRoot(
                 onStartNewWorkout = {
                     if (activeWorkout == null && logDate == LocalDate.now()) {
                         activeWorkout = com.fitnotesbetter.core.workout.ActiveWorkout.startFree(System.currentTimeMillis())
+                        workoutSetIds = emptySet()
                     }
                     destination = Destination.PickExercise
                 },
@@ -282,9 +285,10 @@ fun AppRoot(
                         val source = previousDay.second
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                source.forEach { st ->
-                                    store.addSet(st.exerciseId, logDate, st.weight, st.unit, st.reps, st.distance, st.durationSeconds)
+                                val added = source.map { st ->
+                                    store.addSet(st.exerciseId, logDate, st.weight, st.unit, st.reps, st.distance, st.durationSeconds).id
                                 }
+                                if (activeWorkout?.isFinished == false) workoutSetIds = workoutSetIds + added
                             }
                             reload()
                         }
@@ -296,7 +300,21 @@ fun AppRoot(
         Destination.WorkoutTimer -> {
             WorkoutTimerScreen(
                 workout = activeWorkout,
-                onWorkoutChange = { activeWorkout = it },
+                onWorkoutChange = {
+                    if (activeWorkout == null) workoutSetIds = emptySet()
+                    activeWorkout = it
+                },
+                loggedDuringWorkout = log.sets.count { it.id in workoutSetIds },
+                onCancelWorkout = {
+                    val ids = workoutSetIds
+                    activeWorkout = null
+                    workoutSetIds = emptySet()
+                    destination = Destination.Log
+                    scope.launch {
+                        withContext(Dispatchers.IO) { ids.forEach { store.deleteSet(it) } }
+                        reload()
+                    }
+                },
                 onBack = { destination = Destination.Log },
                 history = remember(log) { log.toPriorSets() },
                 exercises = log.exercises,
@@ -644,10 +662,11 @@ fun AppRoot(
                     onSave = { valid ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                store.addSet(
+                                val added = store.addSet(
                                     exercise.id, logDate, valid.weight, exercise.weightUnit ?: settings.weightUnit, valid.reps,
                                     valid.distance, valid.durationSeconds,
                                 )
+                                if (activeWorkout?.isFinished == false) workoutSetIds = workoutSetIds + added.id
                             }
                             reload()
                         }
