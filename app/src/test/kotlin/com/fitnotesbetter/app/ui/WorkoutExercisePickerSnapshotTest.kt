@@ -36,13 +36,19 @@ class WorkoutExercisePickerSnapshotTest {
         paparazzi.snapshot { FitNotesTheme { content(picking = true) } }
     }
 
+    @Test
+    fun cancelConfirmation() {
+        paparazzi.snapshot { FitNotesTheme { content(picking = false, cancelling = true) } }
+    }
+
     @androidx.compose.runtime.Composable
-    private fun content(picking: Boolean) {
+    private fun content(picking: Boolean, cancelling: Boolean = false) {
         WorkoutTimerContent(
             workout = running, nowMillis = 125_000L, error = null,
             onStartFree = {}, onAddSet = { _, _, _ -> }, onFinish = {}, onDone = {},
             exercises = exercises, categories = categories,
             initialExercise = "Close-grip bench press", initialPicking = picking,
+            loggedDuringWorkout = 2, initialConfirmingCancel = cancelling,
         )
     }
 }
