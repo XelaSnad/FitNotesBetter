@@ -171,11 +171,7 @@ fun HomeLogContent(
                     val byExercise = sets.groupBy { it.exerciseId }
                     for ((exerciseId, exSets) in byExercise) {
                         item(key = "e$date-$exerciseId") {
-                            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-                                Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    CategoryDot(categoryColors[exerciseId] ?: FnColors.Blue, 12.dp)
-                                    Text(exerciseNames[exerciseId] ?: "Unknown exercise", fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                                }
+                            ExerciseCard(exerciseNames[exerciseId] ?: "Unknown exercise", categoryColors[exerciseId] ?: FnColors.Blue) {
                                 exSets.forEachIndexed { i, set ->
                                     Row(
                                         Modifier.fillMaxWidth()
@@ -188,7 +184,7 @@ fun HomeLogContent(
                                             .padding(horizontal = 16.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text("${i + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(start = 22.dp, end = 14.dp))
+                                        Text("${i + 1}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, end = 14.dp))
                                         Text(
                                             com.fitnotesbetter.core.format.SetFormat.describe(
                                                 set, exerciseTypes[exerciseId] ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS,
@@ -204,7 +200,6 @@ fun HomeLogContent(
                                         }
                                     }
                                 }
-                                androidx.compose.material3.HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outline, thickness = 0.5.dp)
                             }
                         }
                     }

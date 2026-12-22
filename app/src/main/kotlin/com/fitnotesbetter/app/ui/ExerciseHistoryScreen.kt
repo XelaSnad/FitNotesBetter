@@ -66,7 +66,7 @@ fun ExerciseHistoryContent(
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         pr?.let {
-                            "Personal record: ${WorkoutAnalysis.formatWeight(it.weight)} kg x ${it.reps} on ${it.date} " +
+                            "Personal record: ${WorkoutAnalysis.formatWeight(it.weight)} kg x ${it.reps} on ${friendlyDate(it.date)} " +
                                 "(est. 1RM ${WorkoutAnalysis.formatWeight(it.estimatedOneRepMax)} kg)"
                         } ?: "No personal record yet.",
                         fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface,
@@ -82,7 +82,7 @@ fun ExerciseHistoryContent(
                 item { Text("No sets logged yet.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             days.forEach { (date, sets) ->
-                item(key = "h$date") { FnSectionHeader(date.toString()) }
+                item(key = "h$date") { FnSectionHeader(friendlyDate(date)) }
                 items(sets.size, key = { "s${sets[it].id}" }) { i ->
                     val set = sets[i]
                     val isPr = pr != null && set.date == pr.date && set.weight == pr.weight && set.reps == pr.reps

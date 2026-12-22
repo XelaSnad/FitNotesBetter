@@ -71,7 +71,7 @@ fun AnalysisContent(log: WorkoutLog, selectedExerciseId: Long?, onSelect: (Long)
                 item(key = "chooser") {
                     FnListRow(
                         selected.name, subtitle = if (choosing) "Tap an exercise below" else "Tap to change exercise",
-                        dotColor = categoryColor(maxOf(0, log.categories.indexOfFirst { it.id == selected.categoryId })),
+                        dotColor = log.categories.firstOrNull { it.id == selected.categoryId }?.let { categoryDotColor(log, it) } ?: FnColors.Blue,
                         onClick = { choosing = !choosing },
                         trailing = { Text(if (choosing) "CLOSE" else "CHANGE", color = FnColors.Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
                     )
@@ -79,11 +79,11 @@ fun AnalysisContent(log: WorkoutLog, selectedExerciseId: Long?, onSelect: (Long)
             }
             (if (choosing) log.exercises else emptyList()).forEach { exercise: Exercise ->
                 item(key = "ex${exercise.id}") {
-                    val cat = log.categories.indexOfFirst { it.id == exercise.categoryId }
+                    val cat = log.categories.firstOrNull { it.id == exercise.categoryId }
                     val isSel = exercise.id == selected?.id
                     FnListRow(
                         exercise.name,
-                        dotColor = categoryColor(if (cat < 0) 0 else cat),
+                        dotColor = cat?.let { categoryDotColor(log, it) } ?: FnColors.Blue,
                         onClick = { onSelect(exercise.id); choosing = false },
                         trailing = { if (isSel) Text("SELECTED", color = FnColors.Blue, fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                     )
@@ -188,8 +188,8 @@ fun LineChart(points: List<SeriesPoint>, modifier: Modifier = Modifier, color: C
             drawCircle(color, radius = 4.dp.toPx(), center = it)
             drawCircle(surface, radius = 2.dp.toPx(), center = it)
         }
-        val a = measurer.measure(points.first().date.toString(), labelStyle)
-        val b = measurer.measure(points.last().date.toString(), labelStyle)
+        val a = measurer.measure(friendlyDate(points.first().date), labelStyle)
+        val b = measurer.measure(friendlyDate(points.last().date), labelStyle)
         val ly = size.height - bottom + 5.dp.toPx()
         drawText(a, topLeft = Offset(left, ly))
         drawText(b, topLeft = Offset(size.width - right - b.size.width, ly))
