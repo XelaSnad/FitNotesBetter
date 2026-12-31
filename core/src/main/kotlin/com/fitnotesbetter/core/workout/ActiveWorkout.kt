@@ -68,6 +68,20 @@ data class ActiveWorkout(
         return copy(exercises = updated)
     }
 
+    /**
+     * Removes one set. An exercise that was added by logging a set disappears with its last set; an exercise
+     * seeded from a plan stays, with no sets. Out-of-range positions leave the workout unchanged.
+     */
+    fun removeSet(exerciseIndex: Int, setIndex: Int): ActiveWorkout {
+        check(!isFinished) { "The workout is already finished." }
+        val ex = exercises.getOrNull(exerciseIndex) ?: return this
+        if (setIndex !in ex.sets.indices) return this
+        val sets = ex.sets.filterIndexed { i, _ -> i != setIndex }
+        val updated = exercises.toMutableList()
+        if (sets.isEmpty() && plannedTitle == null) updated.removeAt(exerciseIndex) else updated[exerciseIndex] = ex.copy(sets = sets)
+        return copy(exercises = updated)
+    }
+
     /** Stops the timer. Calling it again keeps the first finish time. */
     fun finish(nowMillis: Long): ActiveWorkout =
         if (isFinished) this else copy(finishedAtMillis = nowMillis.coerceAtLeast(startedAtMillis))

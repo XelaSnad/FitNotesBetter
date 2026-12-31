@@ -32,6 +32,43 @@ class HomeLogSnapshotTest {
     }
 
     @Test
+    fun homeLogSingleDay() {
+        paparazzi.snapshot {
+            FitNotesTheme { HomeLogContent(days, names, onAddSet = {}, selectedDate = LocalDate.of(2026, 8, 8)) }
+        }
+    }
+
+    @Test
+    fun homeLogStartWorkoutBanner() {
+        paparazzi.snapshot {
+            FitNotesTheme { HomeLogContent(days, names, onAddSet = {}, selectedDate = LocalDate.of(2026, 8, 8), workoutBanner = "Start workout") }
+        }
+    }
+
+    @Test
+    fun homeLogEmptyDayDark() {
+        paparazzi.snapshot {
+            FitNotesTheme(darkTheme = true) {
+                HomeLogContent(emptyList(), names, onAddSet = {}, selectedDate = LocalDate.now(), onCopyPrevious = {})
+            }
+        }
+    }
+
+    @Test
+    fun homeLogSingleDayDark() {
+        paparazzi.snapshot {
+            FitNotesTheme(darkTheme = true) {
+                HomeLogContent(days, names, onAddSet = {}, selectedDate = LocalDate.of(2026, 8, 8))
+            }
+        }
+    }
+
+    @Test
+    fun homeLogSearch() {
+        paparazzi.snapshot { FitNotesTheme { HomeLogContent(days, names, onAddSet = {}, initialQuery = "bench") } }
+    }
+
+    @Test
     fun homeLogEmpty() {
         paparazzi.snapshot { FitNotesTheme { HomeLogContent(emptyList(), names, onAddSet = {}) } }
     }

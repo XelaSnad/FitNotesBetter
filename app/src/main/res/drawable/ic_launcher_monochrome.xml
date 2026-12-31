@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single-colour version for Android 13 themed icons: the face is cut out of the kettlebell. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="53"
+        android:scaleX="0.88"
+        android:scaleY="0.88"
+        android:translateY="2">
+        <path
+            android:pathData="M40,44C35,24.5 73,24.5 68,44"
+            android:strokeWidth="8"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M54,40C36,40 27,52 27,64C27,74 32,80 37,83H71C76,80 81,74 81,64C81,52 72,40 54,40zM54,53C48,46 37,49 37,58C37,63 40,66 41,69C42,77 48,80 54,80C60,80 66,77 67,69C68,66 71,63 71,58C71,49 60,46 54,53z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M44,59a3,3.4 0 1,0 6,0a3,3.4 0 1,0 -6,0zM58,59a3,3.4 0 1,0 6,0a3,3.4 0 1,0 -6,0zM49.3,67a1.7,1.5 0 1,0 3.4,0a1.7,1.5 0 1,0 -3.4,0zM55.3,67a1.7,1.5 0 1,0 3.4,0a1.7,1.5 0 1,0 -3.4,0z" />
+        <path
+            android:pathData="M47,73Q54,77 61,73"
+            android:strokeWidth="2"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

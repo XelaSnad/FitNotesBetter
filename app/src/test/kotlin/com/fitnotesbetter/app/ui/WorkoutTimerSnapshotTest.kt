@@ -4,6 +4,9 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.fitnotesbetter.core.model.WeightUnit
 import com.fitnotesbetter.core.workout.ActiveWorkout
+import com.fitnotesbetter.core.workout.PastDay
+import com.fitnotesbetter.core.workout.PastSet
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 
@@ -42,6 +45,37 @@ class WorkoutTimerSnapshotTest {
                 WorkoutTimerContent(
                     workout = running, nowMillis = 65_000L, error = null,
                     onStartFree = {}, onAddSet = { _, _, _ -> }, onFinish = {}, onDone = {},
+                )
+            }
+        }
+    }
+
+    private val history = listOf(
+        PastDay(LocalDate.of(2026, 1, 9), listOf(PastSet(100.0, 5), PastSet(105.0, 3))),
+        PastDay(LocalDate.of(2026, 1, 5), listOf(PastSet(90.0, 8), PastSet(95.0, 6))),
+    )
+
+    @Test
+    fun addSetFormWithHistory() {
+        paparazzi.snapshot {
+            FitNotesTheme {
+                WorkoutTimerContent(
+                    workout = running, nowMillis = 65_000L, error = null,
+                    onStartFree = {}, onAddSet = { _, _, _ -> }, onFinish = {}, onDone = {},
+                    initialExercise = "Squat", setHistory = { history },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun historyPicker() {
+        paparazzi.snapshot {
+            FitNotesTheme {
+                WorkoutTimerContent(
+                    workout = running, nowMillis = 65_000L, error = null,
+                    onStartFree = {}, onAddSet = { _, _, _ -> }, onFinish = {}, onDone = {},
+                    initialExercise = "Squat", setHistory = { history }, initialShowingHistory = true,
                 )
             }
         }

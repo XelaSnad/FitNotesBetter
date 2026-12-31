@@ -40,6 +40,9 @@ interface WorkoutStore {
     /** Marks a set as done or not done. Unknown ids are ignored. */
     fun setComplete(setId: Long, complete: Boolean)
 
+    /** Deletes one logged set. Unknown ids are ignored. */
+    fun deleteSet(setId: Long)
+
     /** Adds a goal for [exerciseId]. Throws if the exercise is unknown. */
     fun addGoal(exerciseId: Long, weight: Double, reps: Int, unit: WeightUnit, title: String?, startDate: LocalDate?): com.fitnotesbetter.core.goal.Goal
 
@@ -227,6 +230,10 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
 
     override fun deletePlate(id: Long) {
         plates.removeAll { it.id == id }
+    }
+
+    override fun deleteSet(setId: Long) {
+        sets = sets.filter { it.id != setId }.toMutableList()
     }
 
     override fun setComplete(setId: Long, complete: Boolean) {

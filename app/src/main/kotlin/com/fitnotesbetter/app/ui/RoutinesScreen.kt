@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,23 +49,28 @@ fun RoutinesContent(
     var addingToSection by remember { mutableStateOf<Long?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text("Routines", style = MaterialTheme.typography.headlineSmall) }
+    Column(Modifier.fillMaxSize()) {
+    FnTopBar(title = "Routines", onBack = onBack)
+    LazyColumn(Modifier.fillMaxSize()) {
+        item { FnSectionHeader("New routine") }
         item {
-            OutlinedTextField(
-                value = newName,
-                onValueChange = { newName = it; error = null },
-                label = { Text("New routine name") },
-                isError = error != null,
-                supportingText = { error?.let { Text(it) } },
-                singleLine = true,
-            )
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it; error = null },
+                    label = { Text("New routine name") },
+                    isError = error != null,
+                    supportingText = { error?.let { Text(it) } },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FnButton("Create routine", onClick = {
+                    if (newName.isBlank()) error = "Enter a routine name" else { onAddRoutine(newName.trim()); newName = "" }
+                })
+            }
         }
-        item {
-            Button(onClick = {
-                if (newName.isBlank()) error = "Enter a routine name" else { onAddRoutine(newName.trim()); newName = "" }
-            }) { Text("Create routine") }
-        }
+        item { FnSectionHeader("Your routines") }
+        if (log.routines.isEmpty()) item { FnListRow(title = "No routines yet") }
 
         items(log.routines) { routine ->
             RoutineCard(
@@ -84,7 +93,7 @@ fun RoutinesContent(
             )
         }
 
-        item { OutlinedButton(onClick = onBack) { Text("Back to log") } }
+    }
     }
 }
 
@@ -106,43 +115,64 @@ private fun RoutineCard(
     onAddExercise: (sectionId: Long, exerciseId: Long) -> Unit,
 ) {
     val names = log.exercises.associate { it.id to it.name }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(routine.name, style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = onToggleOpen) { Text(if (isOpen) "Close" else "Edit") }
-            OutlinedButton(onClick = onTogglePlan) { Text(if (showPlan) "Hide plan" else "Plan today") }
-            Button(onClick = onStart) { Text("Start") }
-            OutlinedButton(onClick = onDelete) { Text("Delete") }
+    val count = routine.sections.sumOf { it.exercises.size }
+    Column(Modifier.fillMaxWidth()) {
+        FnListRow(
+            title = routine.name,
+            subtitle = "${routine.sections.size} ${if (routine.sections.size == 1) "section" else "sections"}, $count ${if (count == 1) "exercise" else "exercises"}",
+            dotColor = FnColors.Blue,
+            onClick = onToggleOpen,
+            trailing = { FnButton("Start", onClick = onStart, modifier = Modifier.height(36.dp)) },
+        )
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TextButton(onClick = onToggleOpen) { Text(if (isOpen) "CLOSE" else "EDIT", color = FnColors.Blue) }
+            TextButton(onClick = onTogglePlan) { Text(if (showPlan) "HIDE PLAN" else "PLAN TODAY", color = FnColors.Blue) }
+            TextButton(onClick = onDelete) { Text("DELETE", color = FnColors.Red) }
         }
         if (showPlan) {
             val plan = RoutinePlanner.plan(routine, log)
-            if (plan.isEmpty()) Text("Add exercises to see a plan.")
+            if (plan.isEmpty()) FnListRow(title = "Add exercises to see a plan")
             plan.forEach { p ->
                 val weight = p.suggestedWeight?.let { " at ${WorkoutAnalysis.formatWeight(it)} kg" } ?: ""
-                Text("${p.sectionName}: ${names[p.exerciseId] ?: "Unknown"} ${p.targetSets} x ${p.targetReps}$weight")
+                FnListRow(
+                    title = names[p.exerciseId] ?: "Unknown",
+                    subtitle = "${p.sectionName}: ${p.targetSets} x ${p.targetReps}$weight",
+                    dotColor = FnColors.Green,
+                )
             }
         }
         if (isOpen) {
-            routine.sections.forEach { section ->
-                Text("Section: ${section.name}", style = MaterialTheme.typography.bodyMedium)
+            routine.sections.forEachIndexed { si, section ->
+                FnSectionHeader(section.name)
                 section.exercises.forEach { ex ->
-                    Text("  ${names[ex.exerciseId] ?: "Unknown"}: ${ex.targetSets} x ${ex.targetReps}")
+                    FnListRow(
+                        title = names[ex.exerciseId] ?: "Unknown",
+                        subtitle = "${ex.targetSets} x ${ex.targetReps}",
+                        dotColor = categoryColor(si),
+                    )
                 }
-                OutlinedButton(onClick = { onStartAdding(section.id) }) { Text("Add exercise") }
+                FnListRow(title = "Add exercise", onClick = { onStartAdding(section.id) }, trailing = { Text("+", color = FnColors.Blue, fontSize = 22.sp) })
                 if (addingToSection == section.id) {
                     log.exercises.forEach { exercise ->
-                        OutlinedButton(onClick = { onAddExercise(section.id, exercise.id) }) { Text(exercise.name) }
+                        FnListRow(title = exercise.name, dotColor = FnColors.Holo, onClick = { onAddExercise(section.id, exercise.id) })
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
                 OutlinedTextField(
                     value = newSectionName,
                     onValueChange = onSectionNameChange,
                     label = { Text("Section name") },
                     singleLine = true,
+                    modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = onAddSection) { Text("Add section") }
+                FnButton("Add", onClick = onAddSection)
             }
         }
     }

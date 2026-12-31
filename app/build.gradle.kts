@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     kotlin("android")
@@ -5,6 +7,11 @@ plugins {
     id("app.cash.paparazzi")
     id("com.google.devtools.ksp")
 }
+
+// Release signing: read from the file named by -PkeystoreProperties=<path> (or the KEYSTORE_PROPERTIES env var).
+// The keystore is never committed. Without it the release build falls back to the debug key.
+val keystorePropsFile: File? = (findProperty("keystoreProperties") as String? ?: System.getenv("KEYSTORE_PROPERTIES"))?.let(::File)
+val keystoreProps = Properties().apply { keystorePropsFile?.takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 
 android {
     namespace = "com.fitnotesbetter.app"
@@ -14,8 +21,30 @@ android {
         applicationId = "com.fitnotesbetter.app"
         minSdk = 26 // java.time in core needs API 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 7
+        versionName = "0.8.0"
+    }
+
+    signingConfigs {
+        if (keystoreProps.isNotEmpty()) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        // Optimised build for real use: R8 shrinking and no debug overhead. Compose runs several times slower in
+        // a debug build, so use this one on a phone. It is signed with the debug key so it installs without setup.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
     }
 
     buildFeatures {
@@ -41,6 +70,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.work:work-runtime-ktx:2.9.1")

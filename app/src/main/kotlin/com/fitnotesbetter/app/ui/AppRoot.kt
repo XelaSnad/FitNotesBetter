@@ -1,6 +1,15 @@
 package com.fitnotesbetter.app.ui
 
+import com.fitnotesbetter.core.workout.setHistory
+import com.fitnotesbetter.core.workout.toPriorSets
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout, Goals, Strength, Equipment }
+private enum class Destination { Import, Log, PickExercise, EnterSet, Exercises, BodyWeight, Calendar, Settings, Routines, Analysis, History, Breakdown, Measurements, Calculators, StartWorkout, Goals, Strength, Equipment, WorkoutTimer }
 
 /**
  * App shell. Holds navigation and the loaded workout data. Every store call runs on Dispatchers.IO.
@@ -152,6 +161,14 @@ fun AppRoot(
     var restTimer by remember { mutableStateOf<com.fitnotesbetter.core.rest.RestTimer?>(null) }
     var nowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
+    var activeWorkout by remember { mutableStateOf<com.fitnotesbetter.core.workout.ActiveWorkout?>(null) }
+    // Ids of sets saved to the log while the timer runs, so cancelling the workout can take them out again.
+    var workoutSetIds by remember { mutableStateOf(emptySet<Long>()) }
+    val timerNow = remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(activeWorkout) {
+        while (activeWorkout?.isFinished == false) { timerNow.value = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }
+    }
+    var logDate by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(restTimer) {
         while (restTimer?.isRunning(System.currentTimeMillis()) == true) {
             nowMillis = System.currentTimeMillis()
@@ -207,37 +224,126 @@ fun AppRoot(
         }
 
         Destination.Log -> {
-            val days = WorkoutAnalysis.workoutsByDate(log)
-            val names = log.exercises.associate { it.id to it.name }
-            Column {
-                HomeLogContent(
-                    days = days,
-                    exerciseNames = names,
-                    onAddSet = { destination = Destination.PickExercise },
-                    onToggleComplete = { setId, complete ->
+            val days = remember(log) { WorkoutAnalysis.workoutsByDate(log) }
+            val names = remember(log) { log.exercises.associate { it.id to it.name } }
+            val types = remember(log) { log.exercises.associate { it.id to it.type } }
+            val colors = remember(log) { exerciseColors(log) }
+            val previousDay = remember(days, logDate) { days.firstOrNull { it.first < logDate && it.second.isNotEmpty() } }
+            val todayEmpty = days.none { it.first == logDate }
+            HomeLogContent(
+                days = days,
+                exerciseNames = names,
+                onAddSet = { destination = Destination.PickExercise },
+                onToggleComplete = { setId, complete ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.setComplete(setId, complete) }
+                        reload()
+                    }
+                },
+                exerciseTypes = types,
+                selectedDate = logDate,
+                onDateChange = { logDate = it },
+                onOpenCalendar = { destination = Destination.Calendar },
+                onDeleteSet = { id ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.deleteSet(id) }
+                        reload()
+                    }
+                },
+                categoryColors = colors,
+                workoutBannerText = {
+                    // Read inside the banner, so only the banner recomposes each second.
+                    activeWorkout?.let { w ->
+                        if (w.isFinished) "Workout complete: see summary"
+                        else "Workout in progress  " + com.fitnotesbetter.core.workout.formatElapsed(w.elapsedMillis(timerNow.value))
+                    }
+                },
+                onWorkoutBanner = { destination = Destination.WorkoutTimer },
+                menuItems = listOf(
+                    "Workout timer" to { destination = Destination.WorkoutTimer },
+                    "Exercises" to { destination = Destination.Exercises },
+                    "Routines" to { destination = Destination.Routines },
+                    "Analysis" to { destination = Destination.Analysis },
+                    "Breakdown" to { destination = Destination.Breakdown },
+                    "Strength scores" to { destination = Destination.Strength },
+                    "Goals" to { destination = Destination.Goals },
+                    "Body weight" to { destination = Destination.BodyWeight },
+                    "Measurements" to { destination = Destination.Measurements },
+                    "Tools" to { destination = Destination.Calculators },
+                    "Barbells and plates" to { destination = Destination.Equipment },
+                    "Import backup" to { destination = Destination.Import },
+                    "Settings" to { destination = Destination.Settings },
+                ),
+                onStartNewWorkout = {
+                    if (activeWorkout == null && logDate == LocalDate.now()) {
+                        activeWorkout = com.fitnotesbetter.core.workout.ActiveWorkout.startFree(System.currentTimeMillis())
+                        workoutSetIds = emptySet()
+                    }
+                    destination = Destination.PickExercise
+                },
+                onCopyPrevious = if (todayEmpty && previousDay != null) {
+                    {
+                        val source = previousDay.second
                         scope.launch {
-                            withContext(Dispatchers.IO) { store.setComplete(setId, complete) }
+                            withContext(Dispatchers.IO) {
+                                val added = source.map { st ->
+                                    store.addSet(st.exerciseId, logDate, st.weight, st.unit, st.reps, st.distance, st.durationSeconds).id
+                                }
+                                if (activeWorkout?.isFinished == false) workoutSetIds = workoutSetIds + added
+                            }
                             reload()
                         }
-                    },
-                    exerciseTypes = log.exercises.associate { it.id to it.type },
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-                    OutlinedButton(onClick = { destination = Destination.Exercises }) { Text("Exercises") }
-                    OutlinedButton(onClick = { destination = Destination.BodyWeight }) { Text("Body") }
-                    OutlinedButton(onClick = { destination = Destination.Calendar }) { Text("Calendar") }
-                    OutlinedButton(onClick = { destination = Destination.Settings }) { Text("Settings") }
-                    OutlinedButton(onClick = { destination = Destination.Routines }) { Text("Routines") }
-                    OutlinedButton(onClick = { destination = Destination.Analysis }) { Text("Analysis") }
-                    OutlinedButton(onClick = { destination = Destination.Breakdown }) { Text("Breakdown") }
-                    OutlinedButton(onClick = { destination = Destination.Measurements }) { Text("Measure") }
-                    OutlinedButton(onClick = { destination = Destination.Calculators }) { Text("Tools") }
-                    OutlinedButton(onClick = { destination = Destination.Goals }) { Text("Goals") }
-                    OutlinedButton(onClick = { destination = Destination.Strength }) { Text("Strength") }
-                    OutlinedButton(onClick = { destination = Destination.Equipment }) { Text("Bars") }
-                    OutlinedButton(onClick = { destination = Destination.Import }) { Text("Import backup") }
-                }
-            }
+                    }
+                } else null,
+            )
+        }
+
+        Destination.WorkoutTimer -> {
+            WorkoutTimerScreen(
+                workout = activeWorkout,
+                onWorkoutChange = {
+                    if (activeWorkout == null) workoutSetIds = emptySet()
+                    activeWorkout = it
+                },
+                loggedDuringWorkout = log.sets.count { it.id in workoutSetIds },
+                onCancelWorkout = {
+                    val ids = workoutSetIds
+                    activeWorkout = null
+                    workoutSetIds = emptySet()
+                    destination = Destination.Log
+                    scope.launch {
+                        withContext(Dispatchers.IO) { ids.forEach { store.deleteSet(it) } }
+                        reload()
+                    }
+                },
+                onBack = { destination = Destination.Log },
+                history = remember(log) { log.toPriorSets() },
+                setHistory = { name -> log.setHistory(name, settings.weightUnit) },
+                exercises = log.exercises,
+                categories = log.categories,
+                unit = settings.weightUnit,
+                onFinished = { finished ->
+                    // Sets entered on the timer screen only live in memory, so save them to the log here.
+                    val date = java.time.Instant.ofEpochMilli(finished.startedAtMillis)
+                        .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    val byName = log.exercises.associateBy { it.name.trim().lowercase() }
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            finished.exercises.forEach { ex ->
+                                val id = byName[ex.name.trim().lowercase()]?.id ?: return@forEach
+                                ex.sets.forEach { st -> store.addSet(id, date, st.weight, st.unit, st.reps) }
+                            }
+                        }
+                        reload()
+                    }
+                },
+                onCreateExercise = { name, categoryId, type ->
+                    scope.launch {
+                        withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type) }
+                        reload()
+                    }
+                },
+            )
         }
 
         Destination.Exercises -> {
@@ -270,17 +376,27 @@ fun AppRoot(
         }
 
         Destination.Calendar -> {
+            val dayColors = remember(log) { calendarDayColors(log) }
+            val key = remember(log, month) { calendarKey(log) { java.time.YearMonth.from(it) == month } }
+            val dayExercises = remember(log, selectedDay) {
+                val exercises = log.exercises.associateBy { it.id }
+                val colors = exerciseColors(log)
+                log.sets.filter { it.date == selectedDay }.groupBy { it.exerciseId }.map { (id, sets) ->
+                    val type = exercises[id]?.type ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS
+                    CalendarExercise(
+                        exercises[id]?.name ?: "Unknown exercise",
+                        colors[id] ?: FnColors.Blue,
+                        sets.map { com.fitnotesbetter.core.format.SetFormat.describe(it, type) },
+                    )
+                }
+            }
             CalendarContent(
                 month = month,
-                workoutDates = log.sets.map { it.date }.toSet(),
+                dayColors = dayColors,
                 firstDayOfWeek = settings.firstDayOfWeek,
                 selectedDay = selectedDay,
-                daySummary = selectedDay?.let { day ->
-                    val names = log.exercises.associate { it.id to it.name }
-                    log.sets.filter { it.date == day }.groupBy { it.exerciseId }.map { (id, sets) ->
-                        "${names[id] ?: "Unknown"}: " + sets.joinToString(", ") { "${WorkoutAnalysis.formatWeight(it.weight)} ${it.unit.symbol} x ${it.reps}" }
-                    }
-                } ?: emptyList(),
+                dayExercises = dayExercises,
+                key = key,
                 onDayClick = { selectedDay = it },
                 onPrevious = { month = month.minusMonths(1) },
                 onNext = { month = month.plusMonths(1) },
@@ -515,6 +631,15 @@ fun AppRoot(
         Destination.PickExercise -> {
             ExercisePickerContent(
                 exercises = log.exercises,
+                categories = log.categories,
+                log = log,
+                onCreate = { name, categoryId, type ->
+                    scope.launch {
+                        val created = withContext(Dispatchers.IO) { store.addExercise(name, categoryId, type = type) }
+                        reload()
+                        chosenExercise = created; suggestedWeight = null; destination = Destination.EnterSet
+                    }
+                },
                 onPick = { chosenExercise = it; suggestedWeight = null; destination = Destination.EnterSet },
                 onCancel = { destination = Destination.Log },
             )
@@ -539,13 +664,22 @@ fun AppRoot(
                     onSave = { valid ->
                         scope.launch {
                             withContext(Dispatchers.IO) {
-                                store.addSet(
-                                    exercise.id, LocalDate.now(), valid.weight, exercise.weightUnit ?: settings.weightUnit, valid.reps,
+                                val added = store.addSet(
+                                    exercise.id, logDate, valid.weight, exercise.weightUnit ?: settings.weightUnit, valid.reps,
                                     valid.distance, valid.durationSeconds,
                                 )
+                                if (activeWorkout?.isFinished == false) workoutSetIds = workoutSetIds + added.id
                             }
                             reload()
-                            destination = Destination.Log
+                        }
+                    },
+                    loggedSets = log.sets.filter { it.exerciseId == exercise.id && it.date == logDate }.sortedBy { it.id }
+                        .map { com.fitnotesbetter.core.format.SetFormat.describe(it, exercise.type) },
+                    loggedSetIds = log.sets.filter { it.exerciseId == exercise.id && it.date == logDate }.sortedBy { it.id }.map { it.id },
+                    onDeleteSet = { id ->
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.deleteSet(id) }
+                            reload()
                         }
                     },
                     onCancel = { destination = Destination.Log },
@@ -555,20 +689,78 @@ fun AppRoot(
     }
 }
 
-/** Lists exercises to pick from before entering a set. */
+/**
+ * Lists exercises to pick from before entering a set, grouped by category with live search. When the search text
+ * matches no exercise by name, a "Create" row lets the user add it (choosing category and type) and log it at once.
+ */
 @Composable
-fun ExercisePickerContent(exercises: List<Exercise>, onPick: (Exercise) -> Unit, onCancel: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Choose an exercise", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
-        if (exercises.isEmpty()) {
-            Text("No exercises yet. Import a backup first.")
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(exercises) { exercise ->
-                Button(onClick = { onPick(exercise) }) { Text(exercise.name) }
+fun ExercisePickerContent(
+    exercises: List<Exercise>,
+    onPick: (Exercise) -> Unit,
+    onCancel: () -> Unit,
+    categories: List<com.fitnotesbetter.core.model.Category> = emptyList(),
+    log: com.fitnotesbetter.core.model.WorkoutLog? = null,
+    onCreate: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
+    initialQuery: String = "",
+    initialCreateOpen: Boolean = false,
+) {
+    var query by remember { mutableStateOf(initialQuery) }
+    var creating by remember { mutableStateOf(initialCreateOpen) }
+    val grouped = remember(exercises, categories, query) {
+        exercises.filter { it.name.contains(query.trim(), ignoreCase = true) }
+            .groupBy { it.categoryId }
+            .mapValues { (_, list) -> list.sortedBy { it.name.lowercase() } }
+    }
+    val catIndex = remember(categories) { categories.withIndex().associate { it.value.id to it.index } }
+    val colors = remember(log) { log?.let { exerciseColors(it) } ?: emptyMap() }
+    val trimmed = query.trim()
+    val canCreate = onCreate != null && log != null && categories.isNotEmpty() && trimmed.isNotEmpty() &&
+        exercises.none { it.name.equals(trimmed, ignoreCase = true) }
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar(title = "Choose exercise", onBack = onCancel)
+        androidx.compose.material3.OutlinedTextField(
+            value = query, onValueChange = { query = it }, singleLine = true, label = { Text("Search or add exercise") },
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+        )
+        LazyColumn(Modifier.fillMaxSize()) {
+            if (canCreate) {
+                item(key = "create") {
+                    FnListRow(
+                        "Create \"$trimmed\"", subtitle = "Add as a new exercise and log it now",
+                        dotColor = FnColors.Green, onClick = { creating = true },
+                        trailing = { Text("+", color = FnColors.Green, fontSize = 26.sp, fontWeight = FontWeight.Bold) },
+                    )
+                }
+            }
+            if (grouped.isEmpty() && !canCreate) item(key = "none") { Text("No exercises found.", modifier = Modifier.padding(16.dp)) }
+            grouped.forEach { (cid, list) ->
+                item(key = "c$cid") { FnSectionHeader(categories.firstOrNull { it.id == cid }?.name ?: "Other") }
+                items(list, key = { it.id }) { e ->
+                    FnListRow(e.name, dotColor = colors[e.id] ?: categoryColor(catIndex[cid] ?: 0), onClick = { onPick(e) })
+                }
             }
         }
-        OutlinedButton(onClick = onCancel) { Text("Cancel") }
+    }
+    if (creating && canCreate && log != null && onCreate != null) {
+        var categoryId by remember { mutableStateOf(categories.first().id) }
+        var type by remember { mutableStateOf(com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS) }
+        var unit by remember { mutableStateOf<WeightUnit?>(null) }
+        var error by remember { mutableStateOf<String?>(null) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { creating = false },
+            title = { Text("New exercise") },
+            text = {
+                ExerciseForm(log, trimmed, { }, error, categoryId, { categoryId = it }, type, { type = it }, unit, { unit = it }, nameEditable = false)
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    error = com.fitnotesbetter.core.catalog.ExerciseCatalog.validateNewExerciseName(trimmed, categoryId, log)
+                    if (error == null) { creating = false; onCreate(trimmed, categoryId, type) }
+                }) { Text("ADD AND LOG", color = FnColors.Blue, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { creating = false }) { Text("CANCEL", color = FnColors.Blue) } },
+            containerColor = MaterialTheme.colorScheme.surface,
+        )
     }
 }
 
