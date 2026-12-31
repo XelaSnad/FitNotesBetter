@@ -5,6 +5,7 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.lazy.LazyColumn
 import com.fitnotesbetter.core.workout.PastDay
 import com.fitnotesbetter.core.workout.PastSet
+import com.fitnotesbetter.core.workout.TimedSet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -134,6 +135,9 @@ fun WorkoutTimerScreen(
         unit = unit,
         onCreateExercise = onCreateExercise,
         setHistory = setHistory,
+        onUpdateSet = { exIdx, setIdx, newReps, newWeight ->
+            workout?.let { w -> if (!w.isFinished) onWorkoutChange(w.updateSet(exIdx, setIdx, newReps, newWeight)) }
+        },
         onRemoveSet = { exIdx, setIdx -> workout?.let { w -> if (!w.isFinished) onWorkoutChange(w.removeSet(exIdx, setIdx)) } },
     )
 }
@@ -164,7 +168,11 @@ fun WorkoutTimerContent(
     initialConfirmingCancel: Boolean = false,
     setHistory: (exerciseName: String) -> List<PastDay> = { emptyList() },
     initialShowingHistory: Boolean = false,
+    onUpdateSet: (exerciseIndex: Int, setIndex: Int, reps: Int, weight: Double) -> Unit = { _, _, _, _ -> },
+    /** Exercise and set position of the set being edited. */
+    initialEditing: Pair<Int, Int>? = null,
 ) {
+    var editing by remember { mutableStateOf(initialEditing) }
     var confirmingCancel by remember { mutableStateOf(initialConfirmingCancel) }
     var chosenExercise by remember { mutableStateOf(initialExercise) }
     var picking by remember { mutableStateOf(initialPicking) }
@@ -228,13 +236,25 @@ fun WorkoutTimerContent(
                     workout, nowMillis, error, chosenExercise, unit, reps, { reps = it }, weight, { weight = it },
                     { picking = true },
                     if (setHistory(chosenExercise).isNotEmpty()) ({ showingHistory = true }) else null,
-                    onAddSet, onFinish, onRemoveSet, { confirmingCancel = true },
+                    onAddSet, onFinish, { exIdx, setIdx -> editing = exIdx to setIdx }, onRemoveSet, { confirmingCancel = true },
                 )
             }
         }
     }
     if (workout?.isFinished == true && showPersonalBests && personalBests.isNotEmpty()) {
         PersonalBestPopup(personalBests, unit, onDismissPersonalBests)
+    }
+    editing?.let { (exIdx, setIdx) ->
+        val exercise = workout?.takeUnless { it.isFinished }?.exercises?.getOrNull(exIdx)
+        val set = exercise?.sets?.getOrNull(setIdx)
+        if (exercise != null && set != null) {
+            EditSetDialog(
+                title = "${exercise.name}, set ${setIdx + 1}",
+                set = set,
+                onSave = { newReps, newWeight -> onUpdateSet(exIdx, setIdx, newReps, newWeight); editing = null },
+                onDismiss = { editing = null },
+            )
+        }
     }
     if (confirmingCancel && workout != null && !workout.isFinished) {
         androidx.compose.material3.AlertDialog(
@@ -286,6 +306,7 @@ private fun ActiveWorkoutPanel(
     onShowHistory: (() -> Unit)?,
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
+    onEditSet: (Int, Int) -> Unit,
     onRemoveSet: (Int, Int) -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -302,7 +323,7 @@ private fun ActiveWorkoutPanel(
         FnSectionHeader(ex.name)
         if (ex.sets.isEmpty()) FnListRow("No sets yet")
         ex.sets.forEachIndexed { i, set ->
-            FnListRow("Set ${i + 1}", trailing = {
+            FnListRow("Set ${i + 1}", onClick = { onEditSet(exIdx, i) }, trailing = {
                 Text("${set.reps} x ${com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
                 DeleteSetButton("Delete set ${i + 1} of ${ex.name}") { onRemoveSet(exIdx, i) }
             })
@@ -342,27 +363,7 @@ private fun AddSetForm(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 2.5 kg is the smallest usual plate jump; pounds go in fives.
-        val step = if (unit == WeightUnit.KG) 2.5 else 5.0
-        val stepText = WorkoutAnalysis.formatWeight(step)
-        OutlinedTextField(
-            value = reps,
-            onValueChange = { onRepsChange(it.filter(Char::isDigit)) },
-            label = { Text("Reps") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            StepButton("-$stepText", 17.sp) { onWeightChange(bumpNumber(weight, -step)) }
-            OutlinedTextField(
-                value = weight,
-                onValueChange = { onWeightChange(it.filter { c -> c.isDigit() || c == '.' }) },
-                label = { Text("Weight (${unit.symbol})") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            StepButton("+$stepText", 17.sp) { onWeightChange(bumpNumber(weight, step)) }
-        }
+        RepsAndWeightFields(reps, onRepsChange, weight, onWeightChange, unit)
         onShowHistory?.let { show ->
             androidx.compose.material3.OutlinedButton(onClick = show, modifier = Modifier.fillMaxWidth()) {
                 Text("Pick from history", color = FnColors.Blue, fontWeight = FontWeight.Bold)
@@ -408,6 +409,65 @@ private fun SetHistoryPicker(
             }
         }
     }
+}
+
+@Composable
+private fun RepsAndWeightFields(
+    reps: String,
+    onRepsChange: (String) -> Unit,
+    weight: String,
+    onWeightChange: (String) -> Unit,
+    unit: WeightUnit,
+) {
+    // 2.5 kg is the smallest usual plate jump; pounds go in fives.
+    val step = if (unit == WeightUnit.KG) 2.5 else 5.0
+    val stepText = WorkoutAnalysis.formatWeight(step)
+    OutlinedTextField(
+        value = reps,
+        onValueChange = { onRepsChange(it.filter(Char::isDigit)) },
+        label = { Text("Reps") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        StepButton("-$stepText", 17.sp) { onWeightChange(bumpNumber(weight, -step)) }
+        OutlinedTextField(
+            value = weight,
+            onValueChange = { onWeightChange(it.filter { c -> c.isDigit() || c == '.' }) },
+            label = { Text("Weight (${unit.symbol})") },
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        StepButton("+$stepText", 17.sp) { onWeightChange(bumpNumber(weight, step)) }
+    }
+}
+
+/** Changes a set already added to the running workout. Save stays off until both fields hold a usable number. */
+@Composable
+private fun EditSetDialog(title: String, set: TimedSet, onSave: (reps: Int, weight: Double) -> Unit, onDismiss: () -> Unit) {
+    var reps by remember { mutableStateOf(set.reps.toString()) }
+    var weight by remember { mutableStateOf(bumpNumber(set.weight.toString(), 0.0)) }
+    val newReps = reps.toIntOrNull()?.takeIf { it > 0 }
+    val newWeight = weight.toDoubleOrNull()
+    val valid = newReps != null && newWeight != null
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RepsAndWeightFields(reps, { reps = it }, weight, { weight = it }, set.unit)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onSave(newReps!!, newWeight!!) }, enabled = valid) {
+                Text("SAVE", color = if (valid) FnColors.Blue else MaterialTheme.colorScheme.outline, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text("CANCEL", color = FnColors.Blue) }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+    )
 }
 
 @Composable

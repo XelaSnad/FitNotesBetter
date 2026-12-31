@@ -82,6 +82,19 @@ class WorkoutTimerSnapshotTest {
     }
 
     @Test
+    fun editingSet() {
+        paparazzi.snapshot {
+            FitNotesTheme {
+                WorkoutTimerContent(
+                    workout = running, nowMillis = 65_000L, error = null,
+                    onStartFree = {}, onAddSet = { _, _, _ -> }, onFinish = {}, onDone = {},
+                    initialEditing = 1 to 2,
+                )
+            }
+        }
+    }
+
+    @Test
     fun finished() {
         paparazzi.snapshot {
             FitNotesTheme {
