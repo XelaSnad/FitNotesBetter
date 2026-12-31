@@ -82,6 +82,20 @@ data class ActiveWorkout(
         return copy(exercises = updated)
     }
 
+    /**
+     * Changes the reps and weight of one logged set, keeping its unit. Throws if the workout is finished or the
+     * input is not valid. Out-of-range positions leave the workout unchanged.
+     */
+    fun updateSet(exerciseIndex: Int, setIndex: Int, reps: Int, weight: Double): ActiveWorkout {
+        check(!isFinished) { "The workout is already finished." }
+        require(reps > 0) { "Reps must be more than zero." }
+        require(weight >= 0 && weight.isFinite()) { "Weight must be zero or more." }
+        val ex = exercises.getOrNull(exerciseIndex) ?: return this
+        val old = ex.sets.getOrNull(setIndex) ?: return this
+        val sets = ex.sets.toMutableList().also { it[setIndex] = old.copy(reps = reps, weight = weight) }
+        return copy(exercises = exercises.toMutableList().also { it[exerciseIndex] = ex.copy(sets = sets) })
+    }
+
     /** Stops the timer. Calling it again keeps the first finish time. */
     fun finish(nowMillis: Long): ActiveWorkout =
         if (isFinished) this else copy(finishedAtMillis = nowMillis.coerceAtLeast(startedAtMillis))

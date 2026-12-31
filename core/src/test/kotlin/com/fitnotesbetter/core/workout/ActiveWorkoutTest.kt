@@ -131,4 +131,18 @@ class ActiveWorkoutTest {
         val done = ActiveWorkout.startFree(start).addSet("Pushup", 10, 0.0, WeightUnit.KG).finish(start + 1)
         assertFailsWith<IllegalStateException> { done.removeSet(0, 0) }
     }
+
+    @Test
+    fun updateSetChangesOnlyThatSet() {
+        val workout = ActiveWorkout.startFree(0L)
+            .addSet("Squat", 5, 100.0, WeightUnit.KG)
+            .addSet("Squat", 5, 100.0, WeightUnit.KG)
+            .updateSet(0, 1, 3, 102.5)
+        assertEquals(
+            listOf(TimedSet(5, 100.0, WeightUnit.KG), TimedSet(3, 102.5, WeightUnit.KG)),
+            workout.exercises.single().sets,
+        )
+        assertEquals(workout, workout.updateSet(0, 9, 1, 1.0))
+        assertFailsWith<IllegalArgumentException> { workout.updateSet(0, 0, 0, 100.0) }
+    }
 }
