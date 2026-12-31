@@ -1,5 +1,6 @@
 package com.fitnotesbetter.app.ui
 
+import com.fitnotesbetter.core.workout.setHistory
 import com.fitnotesbetter.core.workout.toPriorSets
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -317,6 +318,7 @@ fun AppRoot(
                 },
                 onBack = { destination = Destination.Log },
                 history = remember(log) { log.toPriorSets() },
+                setHistory = { name -> log.setHistory(name, settings.weightUnit) },
                 exercises = log.exercises,
                 categories = log.categories,
                 unit = settings.weightUnit,

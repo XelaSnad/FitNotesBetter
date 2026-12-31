@@ -65,11 +65,6 @@ fun SetEntryContent(
     var durationText by remember { mutableStateOf("") }
     var errors by remember { mutableStateOf<TypedSetErrors?>(null) }
 
-    fun bump(text: String, delta: Double, min: Double = 0.0): String {
-        val v = (text.trim().replace(',', '.').toDoubleOrNull() ?: 0.0) + delta
-        val r = maxOf(min, v)
-        return if (r % 1.0 == 0.0) r.toLong().toString() else r.toString()
-    }
     val weightStep = if (unit == WeightUnit.KG) 2.5 else 5.0
 
     @Composable
@@ -77,13 +72,13 @@ fun SetEntryContent(
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text(label.uppercase(), color = FnColors.Blue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (step != null) StepButton("-") { onChange(bump(value, -step)); errors = null }
+                if (step != null) StepButton("-") { onChange(bumpNumber(value, -step)); errors = null }
                 OutlinedTextField(
                     value = value, onValueChange = { onChange(it) }, singleLine = true, isError = error != null,
                     textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
                     modifier = Modifier.weight(1f),
                 )
-                if (step != null) StepButton("+") { onChange(bump(value, step)); errors = null }
+                if (step != null) StepButton("+") { onChange(bumpNumber(value, step)); errors = null }
             }
             // Always reserve the error line so a validation message never shifts the fields below it.
             Text(error ?: " ", color = FnColors.Red, fontSize = 12.sp, minLines = 1, maxLines = 1)
@@ -128,10 +123,18 @@ fun SetEntryContent(
     }
 }
 
+/** [text] read as a number (blank counts as zero) plus [delta], never below zero. */
+internal fun bumpNumber(text: String, delta: Double): String {
+    val r = maxOf(0.0, (text.trim().replace(',', '.').toDoubleOrNull() ?: 0.0) + delta)
+    // Round away floating point noise such as 102.10000000000001.
+    val rounded = Math.round(r * 100) / 100.0
+    return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toString()
+}
+
 @Composable
-private fun StepButton(label: String, onClick: () -> Unit) {
+internal fun StepButton(label: String, fontSize: androidx.compose.ui.unit.TextUnit = 28.sp, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp).clip(RoundedCornerShape(4.dp)).background(FnColors.Blue).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+    ) { Text(label, color = Color.White, fontSize = fontSize, fontWeight = FontWeight.Bold) }
 }

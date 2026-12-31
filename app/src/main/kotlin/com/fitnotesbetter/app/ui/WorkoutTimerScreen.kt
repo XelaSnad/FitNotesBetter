@@ -1,5 +1,10 @@
 package com.fitnotesbetter.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.lazy.LazyColumn
+import com.fitnotesbetter.core.workout.PastDay
+import com.fitnotesbetter.core.workout.PastSet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -76,6 +81,8 @@ fun WorkoutTimerScreen(
     /** Sets saved to the log since the timer started; cancelling deletes them. */
     loggedDuringWorkout: Int = 0,
     onCancelWorkout: () -> Unit = { onWorkoutChange(null) },
+    /** Earlier sets of an exercise, newest day first, in [unit]. */
+    setHistory: (exerciseName: String) -> List<PastDay> = { emptyList() },
     clock: () -> Long = { System.currentTimeMillis() },
 ) {
     val personalBests = remember(workout, history) {
@@ -126,6 +133,7 @@ fun WorkoutTimerScreen(
         categories = categories,
         unit = unit,
         onCreateExercise = onCreateExercise,
+        setHistory = setHistory,
         onRemoveSet = { exIdx, setIdx -> workout?.let { w -> if (!w.isFinished) onWorkoutChange(w.removeSet(exIdx, setIdx)) } },
     )
 }
@@ -154,6 +162,8 @@ fun WorkoutTimerContent(
     loggedDuringWorkout: Int = 0,
     onCancelWorkout: () -> Unit = {},
     initialConfirmingCancel: Boolean = false,
+    setHistory: (exerciseName: String) -> List<PastDay> = { emptyList() },
+    initialShowingHistory: Boolean = false,
 ) {
     var confirmingCancel by remember { mutableStateOf(initialConfirmingCancel) }
     var chosenExercise by remember { mutableStateOf(initialExercise) }
@@ -161,6 +171,7 @@ fun WorkoutTimerContent(
     // Held here, not in the form, because the form leaves the screen while the picker is open.
     var reps by remember { mutableStateOf("") }
     var weight by remember { mutableStateOf("") }
+    var showingHistory by remember { mutableStateOf(initialShowingHistory) }
     if (picking) {
         ExercisePickerContent(
             exercises = exercises,
@@ -169,8 +180,26 @@ fun WorkoutTimerContent(
             onCreate = onCreateExercise?.let { create ->
                 { name, categoryId, type -> create(name, categoryId, type); chosenExercise = name; picking = false }
             },
-            onPick = { chosenExercise = it.name; picking = false },
+            onPick = {
+                chosenExercise = it.name
+                picking = false
+                showingHistory = setHistory(it.name).isNotEmpty()
+            },
             onCancel = { picking = false },
+        )
+        return
+    }
+    if (showingHistory && workout != null && !workout.isFinished) {
+        SetHistoryPicker(
+            exerciseName = chosenExercise,
+            days = setHistory(chosenExercise),
+            unit = unit,
+            onPick = { set ->
+                reps = set.reps.toString()
+                weight = WorkoutAnalysis.formatWeight(set.weight)
+                showingHistory = false
+            },
+            onClose = { showingHistory = false },
         )
         return
     }
@@ -197,7 +226,9 @@ fun WorkoutTimerContent(
                 workout.isFinished -> WorkoutSummaryPage(workout, personalBests, unit, onDone)
                 else -> ActiveWorkoutPanel(
                     workout, nowMillis, error, chosenExercise, unit, reps, { reps = it }, weight, { weight = it },
-                    { picking = true }, onAddSet, onFinish, onRemoveSet, { confirmingCancel = true },
+                    { picking = true },
+                    if (setHistory(chosenExercise).isNotEmpty()) ({ showingHistory = true }) else null,
+                    onAddSet, onFinish, onRemoveSet, { confirmingCancel = true },
                 )
             }
         }
@@ -252,6 +283,7 @@ private fun ActiveWorkoutPanel(
     weight: String,
     onWeightChange: (String) -> Unit,
     onPickExercise: () -> Unit,
+    onShowHistory: (() -> Unit)?,
     onAddSet: (String, Int, Double) -> Unit,
     onFinish: () -> Unit,
     onRemoveSet: (Int, Int) -> Unit,
@@ -262,7 +294,8 @@ private fun ActiveWorkoutPanel(
     // The form comes before the logged sets, so adding a set grows the list below it and never moves the form or its button.
     AddSetForm(
         exerciseName = exerciseName, unit = unit, reps = reps, onRepsChange = onRepsChange, weight = weight,
-        onWeightChange = onWeightChange, onPickExercise = onPickExercise, onAddSet = onAddSet, error = error,
+        onWeightChange = onWeightChange, onPickExercise = onPickExercise, onShowHistory = onShowHistory,
+        onAddSet = onAddSet, error = error,
     )
 
     workout.exercises.forEachIndexed { exIdx, ex ->
@@ -292,6 +325,7 @@ private fun AddSetForm(
     weight: String,
     onWeightChange: (String) -> Unit,
     onPickExercise: () -> Unit,
+    onShowHistory: (() -> Unit)?,
     onAddSet: (String, Int, Double) -> Unit,
     error: String?,
 ) {
@@ -308,14 +342,18 @@ private fun AddSetForm(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // 2.5 kg is the smallest usual plate jump; pounds go in fives.
+        val step = if (unit == WeightUnit.KG) 2.5 else 5.0
+        val stepText = WorkoutAnalysis.formatWeight(step)
+        OutlinedTextField(
+            value = reps,
+            onValueChange = { onRepsChange(it.filter(Char::isDigit)) },
+            label = { Text("Reps") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = reps,
-                onValueChange = { onRepsChange(it.filter(Char::isDigit)) },
-                label = { Text("Reps") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
+            StepButton("-$stepText", 17.sp) { onWeightChange(bumpNumber(weight, -step)) }
             OutlinedTextField(
                 value = weight,
                 onValueChange = { onWeightChange(it.filter { c -> c.isDigit() || c == '.' }) },
@@ -323,6 +361,12 @@ private fun AddSetForm(
                 singleLine = true,
                 modifier = Modifier.weight(1f),
             )
+            StepButton("+$stepText", 17.sp) { onWeightChange(bumpNumber(weight, step)) }
+        }
+        onShowHistory?.let { show ->
+            androidx.compose.material3.OutlinedButton(onClick = show, modifier = Modifier.fillMaxWidth()) {
+                Text("Pick from history", color = FnColors.Blue, fontWeight = FontWeight.Bold)
+            }
         }
         FnButton("Add set", {
             if (exerciseName.isEmpty()) {
@@ -335,6 +379,34 @@ private fun AddSetForm(
             Text("Choose an exercise first.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+    }
+}
+
+/** Every earlier set of one exercise. Tapping one copies its weight and reps into the Add set form. */
+@Composable
+private fun SetHistoryPicker(
+    exerciseName: String,
+    days: List<PastDay>,
+    unit: WeightUnit,
+    onPick: (PastSet) -> Unit,
+    onClose: () -> Unit,
+) {
+    // Screenshot tests have no back dispatcher.
+    if (LocalOnBackPressedDispatcherOwner.current != null) BackHandler(onBack = onClose)
+    Column(Modifier.fillMaxSize()) {
+        FnTopBar(title = exerciseName, subtitle = "Tap a set to fill it in", onBack = onClose)
+        LazyColumn(Modifier.fillMaxSize()) {
+            days.forEach { day ->
+                item { FnSectionHeader(friendlyDate(day.date)) }
+                items(day.sets.size) { i ->
+                    val set = day.sets[i]
+                    FnListRow(
+                        title = "${WorkoutAnalysis.formatWeight(set.weight)} ${unit.symbol} x ${set.reps}",
+                        onClick = { onPick(set) },
+                    )
+                }
+            }
+        }
     }
 }
 
