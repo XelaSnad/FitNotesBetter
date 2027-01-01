@@ -179,6 +179,17 @@ fun AppRoot(
 
     suspend fun reload() {
         log = withContext(Dispatchers.IO) { store.snapshot() }
+        activeWorkout = activeWorkout?.syncWith(log)
+    }
+
+    // A new workout picks up today's sets that are not ticked yet.
+    fun withUnticked(workout: com.fitnotesbetter.core.workout.ActiveWorkout) = workout.carryOver(log, LocalDate.now())
+
+    fun editLog(change: WorkoutStore.() -> Unit) {
+        scope.launch {
+            withContext(Dispatchers.IO) { store.change() }
+            reload()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -244,12 +255,7 @@ fun AppRoot(
                 selectedDate = logDate,
                 onDateChange = { logDate = it },
                 onOpenCalendar = { destination = Destination.Calendar },
-                onDeleteSet = { id ->
-                    scope.launch {
-                        withContext(Dispatchers.IO) { store.deleteSet(id) }
-                        reload()
-                    }
-                },
+                onDeleteSets = { ids -> editLog { ids.forEach { deleteSet(it) } } },
                 categoryColors = colors,
                 workoutBannerText = {
                     // Read inside the banner, so only the banner recomposes each second.
@@ -276,7 +282,7 @@ fun AppRoot(
                 ),
                 onStartNewWorkout = {
                     if (activeWorkout == null && logDate == LocalDate.now()) {
-                        activeWorkout = com.fitnotesbetter.core.workout.ActiveWorkout.startFree(System.currentTimeMillis())
+                        activeWorkout = withUnticked(com.fitnotesbetter.core.workout.ActiveWorkout.startFree(System.currentTimeMillis()))
                         workoutSetIds = emptySet()
                     }
                     destination = Destination.PickExercise
@@ -302,17 +308,26 @@ fun AppRoot(
             WorkoutTimerScreen(
                 workout = activeWorkout,
                 onWorkoutChange = {
-                    if (activeWorkout == null) workoutSetIds = emptySet()
-                    activeWorkout = it
+                    val starting = activeWorkout == null
+                    if (starting) workoutSetIds = emptySet()
+                    activeWorkout = if (starting) it?.let(::withUnticked) else it
                 },
+                onSetDoneInLog = { id, done -> editLog { setComplete(id, done) } },
+                onUpdateSetInLog = { id, reps, weight -> editLog { updateSet(id, weight, reps) } },
+                onDeleteSetsFromLog = { ids -> editLog { ids.forEach { deleteSet(it) } } },
                 loggedDuringWorkout = log.sets.count { it.id in workoutSetIds },
                 onCancelWorkout = {
                     val ids = workoutSetIds
+                    // Sets that were there before the workout stay, unticked as they were.
+                    val carried = activeWorkout?.exercises.orEmpty().flatMap { ex -> ex.sets.mapNotNull { it.logId } }
                     activeWorkout = null
                     workoutSetIds = emptySet()
                     destination = Destination.Log
                     scope.launch {
-                        withContext(Dispatchers.IO) { ids.forEach { store.deleteSet(it) } }
+                        withContext(Dispatchers.IO) {
+                            carried.forEach { store.setComplete(it, false) }
+                            ids.forEach { store.deleteSet(it) }
+                        }
                         reload()
                     }
                 },
@@ -331,7 +346,11 @@ fun AppRoot(
                         withContext(Dispatchers.IO) {
                             finished.exercises.forEach { ex ->
                                 val id = byName[ex.name.trim().lowercase()]?.id ?: return@forEach
-                                ex.sets.forEach { st -> store.addSet(id, date, st.weight, st.unit, st.reps) }
+                                // Carried-over sets are in the log already.
+                                ex.sets.filter { it.logId == null }.forEach { st ->
+                                    val added = store.addSet(id, date, st.weight, st.unit, st.reps)
+                                    if (!st.done) store.setComplete(added.id, false)
+                                }
                             }
                         }
                         reload()

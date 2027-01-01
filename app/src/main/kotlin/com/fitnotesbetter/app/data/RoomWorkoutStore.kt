@@ -232,6 +232,11 @@ class RoomWorkoutStore(private val dao: WorkoutDao) : WorkoutStore {
         dao.updateSetComplete(setId, complete)
     }
 
+    override fun updateSet(setId: Long, weight: Double, reps: Int) {
+        require(weight >= 0 && reps >= 0) { "Values must not be negative" }
+        dao.updateSetValues(setId, weight, reps)
+    }
+
     override fun addSet(
         exerciseId: Long, date: LocalDate, weight: Double, unit: WeightUnit, reps: Int,
         distance: Double, durationSeconds: Int,

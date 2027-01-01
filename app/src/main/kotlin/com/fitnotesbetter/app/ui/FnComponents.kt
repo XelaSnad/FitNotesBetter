@@ -2,6 +2,7 @@ package com.fitnotesbetter.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,6 +90,7 @@ fun FnSectionHeader(text: String, modifier: Modifier = Modifier) {
 }
 
 /** Flat list row: optional coloured dot, one or two lines of text, optional trailing content. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun FnListRow(
     title: String,
@@ -93,12 +98,15 @@ fun FnListRow(
     subtitle: String? = null,
     dotColor: Color? = null,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    highlighted: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
         Row(
             Modifier.fillMaxWidth()
-                .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+                .background(if (highlighted) SelectedTint else Color.Transparent)
+                .let { if (onClick != null) it.combinedClickable(onClick = onClick, onLongClick = onLongClick) else it }
                 .height(if (subtitle == null) 48.dp else 64.dp)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -134,3 +142,45 @@ fun FnButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, c
         contentAlignment = Alignment.Center,
     ) { Text(text.uppercase(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
 }
+
+/** Replaces the top bar while sets are selected: close, how many, and a bin that asks before deleting. */
+@Composable
+internal fun SelectionTopBar(count: Int, onClose: () -> Unit, onDelete: () -> Unit) {
+    // Screenshot tests have no back dispatcher.
+    if (androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current != null) {
+        androidx.activity.compose.BackHandler(onBack = onClose)
+    }
+    FnTopBar(
+        title = "$count selected",
+        navigation = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Clear selection", tint = Color.White) } },
+        actions = { IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, "Delete selected", tint = Color.White) } },
+    )
+}
+
+@Composable
+internal fun ConfirmDeleteSets(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (count == 1) "Delete this set?" else "Delete $count sets?") },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onConfirm) { Text("DELETE", color = FnColors.Red, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("CANCEL", color = FnColors.Blue) } },
+        containerColor = MaterialTheme.colorScheme.surface,
+    )
+}
+
+/** Round green tick for a done set, grey dot for one still to do. */
+@Composable
+internal fun DoneMark(done: Boolean, modifier: Modifier = Modifier) {
+    if (done) {
+        Box(modifier.size(22.dp).clip(CircleShape).background(FnColors.Green), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Check, "Done", tint = Color.White, modifier = Modifier.size(15.dp))
+        }
+    } else {
+        Box(modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
+    }
+}
+
+/** Background of a selected row. */
+internal val SelectedTint = FnColors.Blue.copy(alpha = 0.18f)

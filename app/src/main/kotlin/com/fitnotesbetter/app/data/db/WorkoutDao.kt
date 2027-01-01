@@ -159,6 +159,9 @@ interface WorkoutDao {
     @Query("UPDATE sets SET isComplete = :complete WHERE id = :id")
     fun updateSetComplete(id: Long, complete: Boolean)
 
+    @Query("UPDATE sets SET weight = :weight, reps = :reps WHERE id = :id")
+    fun updateSetValues(id: Long, weight: Double, reps: Int)
+
     @Query("DELETE FROM sets")
     fun deleteSets()
 

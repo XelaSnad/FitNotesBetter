@@ -37,7 +37,7 @@ object PersonalBests {
         val result = mutableListOf<PersonalBest>()
         for (exercise in workout.exercises) {
             val prior = priorByName[exercise.name.trim().lowercase()] ?: continue
-            val today = exercise.sets.filter { it.weightKg > 0 && it.reps > 0 }
+            val today = exercise.sets.filter { it.done && it.weightKg > 0 && it.reps > 0 }
             if (today.isEmpty()) continue
             PersonalBestKind.entries.forEach { kind ->
                 val before = prior.maxOf { value(kind, it.weightKg, it.reps) }

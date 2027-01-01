@@ -1,15 +1,29 @@
 package com.fitnotesbetter.core.workout
 
+import com.fitnotesbetter.core.format.SetFormat
+import com.fitnotesbetter.core.model.ExerciseType
+import com.fitnotesbetter.core.model.LoggedSet
 import com.fitnotesbetter.core.model.WeightUnit
+import com.fitnotesbetter.core.model.WorkoutLog
+import java.time.LocalDate
 
 /** Pounds to kilograms. Volume is always compared in kg. */
 const val KG_PER_LB = 0.45359237
 
-/** One set performed during a timed session. Reps and weight are as entered, in [unit]. */
+/**
+ * One set in a timed session. Reps and weight are as entered, in [unit].
+ *
+ * [logId] is set for a set that was already in the workout log, not ticked, when the workout started.
+ * [label] describes a set that is not reps × weight (a distance or a time), which cannot be edited here.
+ */
 data class TimedSet(
     val reps: Int,
     val weight: Double,
     val unit: WeightUnit,
+    /** Only done sets count towards the summary and personal bests. */
+    val done: Boolean = true,
+    val logId: Long? = null,
+    val label: String? = null,
 ) {
     val weightKg: Double get() = if (unit == WeightUnit.KG) weight else weight * KG_PER_LB
 
@@ -44,8 +58,65 @@ data class ActiveWorkout(
     fun elapsedMillis(nowMillis: Long): Long =
         ((finishedAtMillis ?: nowMillis) - startedAtMillis).coerceAtLeast(0L)
 
-    /** Total reps × weight across all exercises, in kg. */
-    val totalVolumeKg: Double get() = exercises.sumOf { ex -> ex.sets.sumOf { it.volumeKg } }
+    /** Total reps × weight across all done sets, in kg. */
+    val totalVolumeKg: Double get() = exercises.sumOf { ex -> ex.sets.filter { it.done }.sumOf { it.volumeKg } }
+
+    /**
+     * Brings in the sets logged for [date] that are not ticked yet, still not done, so they can be ticked off
+     * during the workout. Sets already in the workout are not added twice.
+     */
+    fun carryOver(log: WorkoutLog, date: LocalDate): ActiveWorkout {
+        val byId = log.exercises.associateBy { it.id }
+        val present = exercises.flatMap { ex -> ex.sets.mapNotNull { it.logId } }.toSet()
+        var result = exercises
+        log.sets.filter { it.date == date && !it.isComplete && it.id !in present }.sortedBy { it.id }.forEach { logged ->
+            val exercise = byId[logged.exerciseId] ?: return@forEach
+            val name = exercise.name.trim()
+            val set = logged.toTimedSet(exercise.type)
+            val index = result.indexOfFirst { it.name.equals(name, ignoreCase = true) }
+            result = if (index >= 0) {
+                result.mapIndexed { i, ex -> if (i == index) ex.copy(sets = ex.sets + set) else ex }
+            } else {
+                result + TimedExercise(name, listOf(set))
+            }
+        }
+        return copy(exercises = result)
+    }
+
+    /**
+     * Makes the carried-over sets match the log, which owns them: a tick, edit or delete made there shows here.
+     * A finished workout is left as it is.
+     */
+    fun syncWith(log: WorkoutLog): ActiveWorkout {
+        if (isFinished) return this
+        val logged = log.sets.associateBy { it.id }
+        val types = log.exercises.associate { it.id to it.type }
+        val updated = exercises.mapNotNull { ex ->
+            val sets = ex.sets.mapNotNull { set ->
+                if (set.logId == null) {
+                    set
+                } else {
+                    logged[set.logId]?.let { it.toTimedSet(types[it.exerciseId] ?: ExerciseType.WEIGHT_AND_REPS) }
+                }
+            }
+            if (sets.isEmpty() && ex.sets.isNotEmpty() && plannedTitle == null) null else ex.copy(sets = sets)
+        }
+        return copy(exercises = updated)
+    }
+
+    /** Ticks or unticks one set. Out-of-range positions leave the workout unchanged. */
+    fun setDone(exerciseIndex: Int, setIndex: Int, done: Boolean): ActiveWorkout {
+        check(!isFinished) { "The workout is already finished." }
+        val ex = exercises.getOrNull(exerciseIndex) ?: return this
+        val old = ex.sets.getOrNull(setIndex) ?: return this
+        val sets = ex.sets.toMutableList().also { it[setIndex] = old.copy(done = done) }
+        return copy(exercises = exercises.toMutableList().also { it[exerciseIndex] = ex.copy(sets = sets) })
+    }
+
+    /** Removes several sets at once, each given as (exercise index, set index). */
+    fun removeSets(positions: Set<Pair<Int, Int>>): ActiveWorkout =
+        positions.sortedWith(compareByDescending<Pair<Int, Int>> { it.first }.thenByDescending { it.second })
+            .fold(this) { workout, (exercise, set) -> workout.removeSet(exercise, set) }
 
     /**
      * Adds a set to the exercise with this name, or adds the exercise if it is new.
@@ -116,6 +187,15 @@ data class ActiveWorkout(
         }
     }
 }
+
+private fun LoggedSet.toTimedSet(type: ExerciseType) = TimedSet(
+    reps = reps,
+    weight = weight,
+    unit = unit,
+    done = isComplete,
+    logId = id,
+    label = if (type.usesWeight && type.usesReps) null else SetFormat.describe(this, type),
+)
 
 /** Formats a duration as H:MM:SS, or M:SS when under an hour. */
 fun formatElapsed(millis: Long): String {

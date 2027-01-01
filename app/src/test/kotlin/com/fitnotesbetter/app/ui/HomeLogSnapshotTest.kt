@@ -74,6 +74,15 @@ class HomeLogSnapshotTest {
     }
 
     @Test
+    fun homeLogSelectingExercise() {
+        paparazzi.snapshot {
+            FitNotesTheme {
+                HomeLogContent(days, names, onAddSet = {}, selectedDate = LocalDate.of(2026, 8, 8), onDeleteSets = {}, initialSelected = setOf(1L, 2L))
+            }
+        }
+    }
+
+    @Test
     fun setEntryInitial() {
         paparazzi.snapshot {
             FitNotesTheme {

@@ -75,13 +75,15 @@ fun HomeLogContent(
     menuItems: List<Pair<String, () -> Unit>> = emptyList(),
     onStartNewWorkout: () -> Unit = onAddSet,
     onCopyPrevious: (() -> Unit)? = null,
-    /** Long-pressing a set row asks to delete it. Null turns this off. */
-    onDeleteSet: ((setId: Long) -> Unit)? = null,
+    /** Long-pressing a set, or an exercise name for all its sets, selects for deletion. Null turns this off. */
+    onDeleteSets: ((setIds: Set<Long>) -> Unit)? = null,
+    initialSelected: Set<Long> = emptySet(),
 ) {
     var query by remember { mutableStateOf(initialQuery ?: "") }
     var searching by remember { mutableStateOf(initialQuery != null) }
     var menuOpen by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var picked by remember { mutableStateOf(initialSelected) }
+    var confirmingDelete by remember { mutableStateOf(false) }
     val today = LocalDate.now()
     val dark = isDarkScheme()
     val shownDays = when {
@@ -92,9 +94,18 @@ fun HomeLogContent(
         else -> days
     }
     val dayIsEmpty = shownDays.all { it.second.isEmpty() }
+    // Only what is on screen stays selected, so changing day or search never deletes something out of sight.
+    val selected = picked intersect shownDays.flatMap { day -> day.second.map { it.id } }.toSet()
+    val selecting = selected.isNotEmpty()
+    fun toggle(ids: Collection<Long>) {
+        picked = if (selected.containsAll(ids)) selected - ids.toSet() else selected + ids
+    }
     Column(Modifier.fillMaxSize()) {
+        if (selecting) {
+            SelectionTopBar(selected.size, onClose = { picked = emptySet() }, onDelete = { confirmingDelete = true })
+        }
         if (searching) {
-            Row(Modifier.fillMaxWidth().background(barColor()).height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!selecting) Row(Modifier.fillMaxWidth().background(barColor()).height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Default.Close, "Close search", tint = Color.White) }
                 TextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
@@ -109,7 +120,7 @@ fun HomeLogContent(
                 )
             }
         } else {
-            FnTopBar(
+            if (!selecting) FnTopBar(
                 title = "FitNotes",
                 actions = {
                     IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
@@ -171,14 +182,25 @@ fun HomeLogContent(
                     val byExercise = sets.groupBy { it.exerciseId }
                     for ((exerciseId, exSets) in byExercise) {
                         item(key = "e$date-$exerciseId") {
-                            ExerciseCard(exerciseNames[exerciseId] ?: "Unknown exercise", categoryColors[exerciseId] ?: FnColors.Blue) {
+                            val ids = exSets.map { it.id }
+                            ExerciseCard(
+                                exerciseNames[exerciseId] ?: "Unknown exercise", categoryColors[exerciseId] ?: FnColors.Blue,
+                                headerModifier = Modifier
+                                    .background(if (selected.containsAll(ids)) SelectedTint else Color.Transparent)
+                                    .combinedClickable(
+                                        enabled = onDeleteSets != null,
+                                        onClick = { if (selecting) toggle(ids) },
+                                        onLongClick = { toggle(ids) },
+                                    ),
+                            ) {
                                 exSets.forEachIndexed { i, set ->
                                     Row(
                                         Modifier.fillMaxWidth()
+                                            .background(if (set.id in selected) SelectedTint else Color.Transparent)
                                             .combinedClickable(
-                                                onClick = { onToggleComplete(set.id, !set.isComplete) },
-                                                onLongClick = if (onDeleteSet != null) {
-                                                    { deleting = set.id to ((exerciseNames[exerciseId] ?: "Set") + ": " + com.fitnotesbetter.core.format.SetFormat.describe(set, exerciseTypes[exerciseId] ?: com.fitnotesbetter.core.model.ExerciseType.WEIGHT_AND_REPS)) }
+                                                onClick = { if (selecting) toggle(listOf(set.id)) else onToggleComplete(set.id, !set.isComplete) },
+                                                onLongClick = if (onDeleteSets != null) {
+                                                    { toggle(listOf(set.id)) }
                                                 } else null,
                                             )
                                             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -191,13 +213,7 @@ fun HomeLogContent(
                                             ),
                                             fontSize = 16.sp, modifier = Modifier.weight(1f),
                                         )
-                                        if (set.isComplete) {
-                                            Box(Modifier.size(22.dp).clip(CircleShape).background(FnColors.Green), contentAlignment = Alignment.Center) {
-                                                Icon(Icons.Default.Check, "Done", tint = Color.White, modifier = Modifier.size(15.dp))
-                                            }
-                                        } else {
-                                            Box(Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant))
-                                        }
+                                        DoneMark(set.isComplete)
                                     }
                                 }
                             }
@@ -208,18 +224,11 @@ fun HomeLogContent(
             }
         }
     }
-    deleting?.let { (id, label) ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete this set?") },
-            text = { Text(label) },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { deleting = null; onDeleteSet?.invoke(id) }) {
-                    Text("DELETE", color = FnColors.Red, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text("CANCEL", color = FnColors.Blue) } },
-            containerColor = MaterialTheme.colorScheme.surface,
+    if (confirmingDelete && selecting) {
+        ConfirmDeleteSets(
+            selected.size,
+            onConfirm = { confirmingDelete = false; onDeleteSets?.invoke(selected); picked = emptySet() },
+            onDismiss = { confirmingDelete = false },
         )
     }
 }
