@@ -8,6 +8,7 @@ import com.fitnotesbetter.core.workout.PastSet
 import com.fitnotesbetter.core.workout.TimedSet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.SpanStyle
@@ -84,6 +85,10 @@ fun WorkoutTimerScreen(
     onCancelWorkout: () -> Unit = { onWorkoutChange(null) },
     /** Earlier sets of an exercise, newest day first, in [unit]. */
     setHistory: (exerciseName: String) -> List<PastDay> = { emptyList() },
+    /** Changes to sets that were already in the log when the workout started. The log owns those. */
+    onSetDoneInLog: (setId: Long, done: Boolean) -> Unit = { _, _ -> },
+    onUpdateSetInLog: (setId: Long, reps: Int, weight: Double) -> Unit = { _, _, _ -> },
+    onDeleteSetsFromLog: (setIds: List<Long>) -> Unit = {},
     clock: () -> Long = { System.currentTimeMillis() },
 ) {
     val personalBests = remember(workout, history) {
@@ -99,6 +104,14 @@ fun WorkoutTimerScreen(
             delay(1_000L)
         }
         now = clock()
+    }
+
+    fun setAt(exIdx: Int, setIdx: Int) = workout?.exercises?.getOrNull(exIdx)?.sets?.getOrNull(setIdx)
+    fun remove(positions: Set<Pair<Int, Int>>) {
+        val current = workout?.takeUnless { it.isFinished } ?: return
+        val logged = positions.mapNotNull { setAt(it.first, it.second)?.logId }
+        onWorkoutChange(current.removeSets(positions))
+        if (logged.isNotEmpty()) onDeleteSetsFromLog(logged)
     }
 
     WorkoutTimerContent(
@@ -136,9 +149,22 @@ fun WorkoutTimerScreen(
         onCreateExercise = onCreateExercise,
         setHistory = setHistory,
         onUpdateSet = { exIdx, setIdx, newReps, newWeight ->
-            workout?.let { w -> if (!w.isFinished) onWorkoutChange(w.updateSet(exIdx, setIdx, newReps, newWeight)) }
+            workout?.let { w ->
+                if (!w.isFinished) {
+                    onWorkoutChange(w.updateSet(exIdx, setIdx, newReps, newWeight))
+                    setAt(exIdx, setIdx)?.logId?.let { onUpdateSetInLog(it, newReps, newWeight) }
+                }
+            }
         },
-        onRemoveSet = { exIdx, setIdx -> workout?.let { w -> if (!w.isFinished) onWorkoutChange(w.removeSet(exIdx, setIdx)) } },
+        onToggleDone = { exIdx, setIdx ->
+            val w = workout
+            val set = setAt(exIdx, setIdx)
+            if (w != null && !w.isFinished && set != null) {
+                onWorkoutChange(w.setDone(exIdx, setIdx, !set.done))
+                set.logId?.let { onSetDoneInLog(it, !set.done) }
+            }
+        },
+        onRemoveSets = ::remove,
     )
 }
 
@@ -162,7 +188,10 @@ fun WorkoutTimerContent(
     initialPicking: Boolean = false,
     unit: WeightUnit = WeightUnit.KG,
     onCreateExercise: ((name: String, categoryId: Long, type: com.fitnotesbetter.core.model.ExerciseType) -> Unit)? = null,
-    onRemoveSet: (exerciseIndex: Int, setIndex: Int) -> Unit = { _, _ -> },
+    onRemoveSets: (Set<Pair<Int, Int>>) -> Unit = {},
+    onToggleDone: (exerciseIndex: Int, setIndex: Int) -> Unit = { _, _ -> },
+    /** Positions of the selected sets. */
+    initialSelected: Set<Pair<Int, Int>> = emptySet(),
     loggedDuringWorkout: Int = 0,
     onCancelWorkout: () -> Unit = {},
     initialConfirmingCancel: Boolean = false,
@@ -173,6 +202,11 @@ fun WorkoutTimerContent(
     initialEditing: Pair<Int, Int>? = null,
 ) {
     var editing by remember { mutableStateOf(initialEditing) }
+    var picked by remember(workout?.startedAtMillis) { mutableStateOf(initialSelected) }
+    var confirmingDelete by remember { mutableStateOf(false) }
+    val positions = workout?.takeUnless { it.isFinished }?.exercises
+        ?.flatMapIndexed { e, ex -> ex.sets.indices.map { e to it } }.orEmpty().toSet()
+    val selected = picked intersect positions
     var confirmingCancel by remember { mutableStateOf(initialConfirmingCancel) }
     var chosenExercise by remember { mutableStateOf(initialExercise) }
     var picking by remember { mutableStateOf(initialPicking) }
@@ -216,7 +250,9 @@ fun WorkoutTimerContent(
         Modifier.fillMaxSize().let { if (finishedPage) it.background(MaterialTheme.colorScheme.surface).statusBarsPadding() else it },
     ) {
     Column(Modifier.fillMaxSize()) {
-        if (!finishedPage) FnTopBar(
+        if (selected.isNotEmpty()) {
+            SelectionTopBar(selected.size, onClose = { picked = emptySet() }, onDelete = { confirmingDelete = true })
+        } else if (!finishedPage) FnTopBar(
             onBack = onBack,
             title =
             when {
@@ -236,13 +272,25 @@ fun WorkoutTimerContent(
                     workout, nowMillis, error, chosenExercise, unit, reps, { reps = it }, weight, { weight = it },
                     { picking = true },
                     if (setHistory(chosenExercise).isNotEmpty()) ({ showingHistory = true }) else null,
-                    onAddSet, onFinish, { exIdx, setIdx -> editing = exIdx to setIdx }, onRemoveSet, { confirmingCancel = true },
+                    onAddSet, onFinish, { exIdx, setIdx -> editing = exIdx to setIdx },
+                    // Positions shift when a set goes, so any selection is dropped with it.
+                    { exIdx, setIdx -> picked = emptySet(); onRemoveSets(setOf(exIdx to setIdx)) },
+                    onToggleDone, selected,
+                    { group -> picked = if (selected.containsAll(group)) selected - group else selected + group },
+                    { confirmingCancel = true },
                 )
             }
         }
     }
     if (workout?.isFinished == true && showPersonalBests && personalBests.isNotEmpty()) {
         PersonalBestPopup(personalBests, unit, onDismissPersonalBests)
+    }
+    if (confirmingDelete && selected.isNotEmpty()) {
+        ConfirmDeleteSets(
+            selected.size,
+            onConfirm = { confirmingDelete = false; onRemoveSets(selected); picked = emptySet() },
+            onDismiss = { confirmingDelete = false },
+        )
     }
     editing?.let { (exIdx, setIdx) ->
         val exercise = workout?.takeUnless { it.isFinished }?.exercises?.getOrNull(exIdx)
@@ -291,6 +339,7 @@ private fun BigDigits(text: String, color: androidx.compose.ui.graphics.Color = 
     )
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ActiveWorkoutPanel(
     workout: ActiveWorkout,
@@ -308,6 +357,9 @@ private fun ActiveWorkoutPanel(
     onFinish: () -> Unit,
     onEditSet: (Int, Int) -> Unit,
     onRemoveSet: (Int, Int) -> Unit,
+    onToggleDone: (Int, Int) -> Unit,
+    selected: Set<Pair<Int, Int>>,
+    onToggleSelected: (Set<Pair<Int, Int>>) -> Unit,
     onCancel: () -> Unit,
 ) {
     BigDigits(formatElapsed(workout.elapsedMillis(nowMillis)))
@@ -319,14 +371,41 @@ private fun ActiveWorkoutPanel(
         onAddSet = onAddSet, error = error,
     )
 
+    val selecting = selected.isNotEmpty()
     workout.exercises.forEachIndexed { exIdx, ex ->
-        FnSectionHeader(ex.name)
+        val group = ex.sets.indices.map { exIdx to it }.toSet()
+        FnSectionHeader(
+            ex.name,
+            Modifier
+                .background(if (group.isNotEmpty() && selected.containsAll(group)) SelectedTint else Color.Transparent)
+                .combinedClickable(
+                    enabled = group.isNotEmpty(),
+                    onClick = { if (selecting) onToggleSelected(group) },
+                    onLongClick = { onToggleSelected(group) },
+                ),
+        )
         if (ex.sets.isEmpty()) FnListRow("No sets yet")
         ex.sets.forEachIndexed { i, set ->
-            FnListRow("Set ${i + 1}", onClick = { onEditSet(exIdx, i) }, trailing = {
-                Text("${set.reps} x ${com.fitnotesbetter.core.analysis.WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue)
-                DeleteSetButton("Delete set ${i + 1} of ${ex.name}") { onRemoveSet(exIdx, i) }
-            })
+            val here = setOf(exIdx to i)
+            FnListRow(
+                "Set ${i + 1}",
+                // A distance or time set has no reps and weight to edit.
+                onClick = { if (selecting) onToggleSelected(here) else if (set.label == null) onEditSet(exIdx, i) },
+                onLongClick = { onToggleSelected(here) },
+                highlighted = (exIdx to i) in selected,
+                trailing = {
+                    Text(
+                        set.label ?: "${set.reps} x ${WorkoutAnalysis.formatWeight(set.weight)} ${set.unit.symbol}",
+                        fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FnColors.Blue,
+                    )
+                    Box(
+                        Modifier.clip(androidx.compose.foundation.shape.CircleShape)
+                            .clickable(onClickLabel = "Tick set ${i + 1} of ${ex.name}") { onToggleDone(exIdx, i) }
+                            .padding(8.dp),
+                    ) { DoneMark(set.done) }
+                    DeleteSetButton("Delete set ${i + 1} of ${ex.name}") { onRemoveSet(exIdx, i) }
+                },
+            )
         }
     }
     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {

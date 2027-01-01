@@ -40,6 +40,9 @@ interface WorkoutStore {
     /** Marks a set as done or not done. Unknown ids are ignored. */
     fun setComplete(setId: Long, complete: Boolean)
 
+    /** Changes the reps and weight of one logged set, keeping its unit. Unknown ids are ignored. */
+    fun updateSet(setId: Long, weight: Double, reps: Int)
+
     /** Deletes one logged set. Unknown ids are ignored. */
     fun deleteSet(setId: Long)
 
@@ -238,6 +241,11 @@ class InMemoryWorkoutStore(initial: WorkoutLog = WorkoutLog(emptyList(), emptyLi
 
     override fun setComplete(setId: Long, complete: Boolean) {
         sets = sets.map { if (it.id == setId) it.copy(isComplete = complete) else it }.toMutableList()
+    }
+
+    override fun updateSet(setId: Long, weight: Double, reps: Int) {
+        require(weight >= 0 && reps >= 0) { "Values must not be negative" }
+        sets = sets.map { if (it.id == setId) it.copy(weight = weight, reps = reps) else it }.toMutableList()
     }
 
     override fun addSet(

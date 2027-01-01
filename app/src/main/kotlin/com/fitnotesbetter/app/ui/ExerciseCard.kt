@@ -23,13 +23,20 @@ import androidx.compose.ui.unit.sp
 
 /** One exercise's sets as a card: the name over a rule in the category's colour, then the set rows. */
 @Composable
-fun ExerciseCard(name: String, color: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun ExerciseCard(
+    name: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    /** Gestures for the name row. */
+    headerModifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)
             .clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surface),
     ) {
         Row(
-            Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
+            headerModifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CategoryDot(color, 12.dp)
